@@ -140,6 +140,17 @@ class SdProjectItem : public SdContainerFile
     //!
     virtual QImage         drawImage( int width, int height, bool currentLayers ) override;
 
+
+    //!
+    //! \brief paramHierarchyProvider Enumerate parameter providers (excluding this)
+    //!                               in descending priority order.
+    //! \param fun                    Called for each provider. Returning true stops
+    //!                               the walk and makes this function return true.
+    //! \return                       true if fun() returned true for some provider
+    //!
+    virtual bool           paramHierarchyProvider( std::function<bool(const SdParamMap *map)> fun ) const override;
+
+
   protected:
     //Find ident
     SdGraphIdent          *findIdent() const;

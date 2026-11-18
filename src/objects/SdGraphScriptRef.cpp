@@ -121,8 +121,11 @@ void SdGraphScriptRef::drawLink( SdPoint org, SdContext *dc) const
 
 QString SdGraphScriptRef::valueGet() const
   {
-  if( checkRef() )
-    return mRef->paramGet( mParam );
+  if( checkRef() ) {
+    QString val;
+    mRef->paramGet( mParam, val );
+    return val;
+    }
   return mValue;
   }
 

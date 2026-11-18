@@ -48,9 +48,8 @@ class SdContext {
     QTransform         mTransform;     //!< Transform matrix
     SdScaler           mScaler;        //!< Current scale
     QColor             mOverColor;     //!< Color for overriding default layers color
-    //const SdStringMap *mParamMap;      //!< Local param map
     SdPvAngle          mAngle;         //!< Rotation angle
-    SdParamMapStack    mParamMapStack; //!< Local param map stack
+    const SdParamMap  *mParamMap;      //!< Param map provider
     int                mZeroWidth;     //!< Width for zero width line
     bool               mMirror;        //!< Mirror flag
     bool               mPairLayer;     //!< True for paired layer
@@ -60,7 +59,8 @@ class SdContext {
   public:
     class ParamMapGuard
       {
-        SdContext *mContext;
+        SdContext        *mContext;
+        const SdParamMap *mPrevParamMap;
       public:
         ParamMapGuard() = delete;
         ParamMapGuard(const ParamMapGuard&) = delete;
@@ -73,12 +73,13 @@ class SdContext {
           {
           Q_ASSERT( ctx != nullptr );
           Q_ASSERT( mp != nullptr );
-          mContext->mParamMapStack.push( mp );
+          mPrevParamMap = mContext->mParamMap;
+          mContext->mParamMap = mp;
           }
 
         ~ParamMapGuard()
           {
-          mContext->mParamMapStack.pop();
+          mContext->mParamMap = mPrevParamMap;
           }
       };
 
@@ -88,37 +89,13 @@ class SdContext {
     virtual ~SdContext() {}
 
     //!
-    //! \brief paramMapSet Set new param map for this context
-    //! \param mp          New param map
-    //!
-    //void            paramMapSet( const SdStringMap *mp = nullptr ) { mParamMap = mp; }
-
-    //!
-    //! \brief paramContains Check if param with key contained in param map of this context
-    //! \param key           Key of checked param
-    //! \return              true if param present in param map
-    //!
-    bool            paramContains( const QString &key ) const
-      {
-      for( int index = mParamMapStack.size() - 1; index >= 0; --index )
-        if( mParamMapStack.at(index)->paramContains(key) )
-          return true;
-      return false;
-      }
-
-    //!
     //! \brief paramGet Returns param from param map of this context
     //! \param key      Key of param
     //! \return         Value of param with this Key
     //!
-    QString         paramGet( const QString &key ) const
+    bool         paramGet( const QString &key, QString &val ) const
       {
-      for( int index = mParamMapStack.size() - 1; index >= 0; --index ) {
-        const SdParamMap *map = mParamMapStack.at(index);
-        if( map->paramContains(key) )
-          return map->paramGet( key );
-        }
-      return QString{};
+      return mParamMap != nullptr && mParamMap->paramGet( key, val );
       }
 
 

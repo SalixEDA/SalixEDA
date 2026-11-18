@@ -169,7 +169,9 @@ void SdGraphPartImp::identSet(const SdPropText &prp, SdPoint pos, SdUndo *undo)
 //Get full visual value of part aka smt32f417vgt
 QString SdGraphPartImp::value() const
   {
-  return paramGet(stdParamValue);
+  QString val;
+  paramGet( stdParamValue, val );
+  return val;
   }
 
 
@@ -247,7 +249,9 @@ void SdGraphPartImp::forEachPin(std::function<void(const SdPartImpPin &)> fun1)
 
 QString SdGraphPartImp::getIdentPrefix() const
   {
-  return paramGet( stdParamPrefix );
+  QString val;
+  paramGet( stdParamPrefix, val );
+  return val;
   }
 
 
@@ -340,23 +344,34 @@ void SdGraphPartImp::setIdentIndex(int index)
 
 
 
-bool SdGraphPartImp::paramContains(const QString &key) const
+
+
+
+//!
+//! \brief paramHierarchyProvider Enumerate parameter providers (excluding this)
+//!                               in descending priority order.
+//! \param fun                    Called for each provider. Returning true stops
+//!                               the walk and makes this function return true.
+//! \return                       true if fun() returned true for some provider
+//!
+bool SdGraphPartImp::paramHierarchyProvider( std::function<bool(const SdParamMap *map)> fun ) const
   {
-  //If there section and section contains param then return true
-  if( mSections.count() && mSections.at(0).mSymImp && mSections.at(0).mSymImp->paramContains(key) )
+  //If there section then use it as parameter source
+  if( mSections.count() && mSections.at(0).mSymImp && fun( mSections.at(0).mSymImp ) )
     return true;
-  //else return parameter presens in local param table
-  return mParamTable.contains(key);
-  }
-
-
-
-QString SdGraphPartImp::paramGet(const QString &key) const
-  {
-  //If there section and section contains param then return param from section
-  if( mSections.count() && mSections.at(0).mSymImp && mSections.at(0).mSymImp->paramContains(key) )
-    return mSections.at(0).mSymImp->paramGet(key);
-  return mParamTable.value(key);
+  if( mPart != nullptr && fun( mPart ) )
+    return true;
+  if( mComponent != nullptr && fun( mComponent ) )
+    return true;
+  auto *plate = getPlate();
+  if( plate != nullptr ) {
+    if( fun(plate) )
+      return true;
+    auto *prj = plate->getProject();
+    if( prj != nullptr && fun(prj) )
+      return true;
+    }
+  return false;
   }
 
 
@@ -376,18 +391,20 @@ void SdGraphPartImp::paramTableSet(const SdStringMap &map, SdUndo *undo)
 //Setup full param table
 void SdGraphPartImp::paramTableSet(const SdStringMap &map, SdUndo *undo, SdGraphSymImp *symImp)
   {
+  const SdStringMap clean = paramCleanInherited( map );
+
   //If there undo then save previous param table
   if( undo != nullptr )
     undo->prop( &mParamTable ).post( [this]() { setDirtyFlagForParamMap(); } );
 
   //Setup new table
-  mParamTable = map;
+  mParamTable = clean;
   setDirtyFlagForParamMap();
 
   //Replace for all sections except calling section, because it already changed
   for( int i = 0; i < mSections.count(); i++ )
     if( mSections.at(i).mSymImp && mSections.at(i).mSymImp != symImp )
-      mSections.at(i).mSymImp->paramTableSet( map, undo, this );
+      mSections.at(i).mSymImp->paramTableSet( clean, undo, this );
   }
 
 
@@ -399,15 +416,19 @@ void SdGraphPartImp::paramTableSet(const SdStringMap &map, SdUndo *undo, SdGraph
 
 QString SdGraphPartImp::getBomItemLine() const
   {
-  QString bom = paramGet( QStringLiteral("bom") );
+  QString bom;
+  paramGet( QStringLiteral("bom"), bom );
   if( bom.isEmpty() )
     return bom;
 
   //For each param key test if it present in bom line
   for( auto iter = mParamTable.cbegin(); iter != mParamTable.cend(); iter++ ) {
     QString field = QString("<%1>").arg( iter.key() );
-    if( bom.contains( field ) )
-      bom.replace( field, paramGet(iter.key()) );
+    if( bom.contains( field ) ) {
+      QString val;
+      paramGet( iter.key(), val );
+      bom.replace( field, val );
+      }
       //bom.replace( field, iter.value() );
     }
 

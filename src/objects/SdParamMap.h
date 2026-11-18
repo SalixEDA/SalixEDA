@@ -15,11 +15,19 @@ Description
   with undo support. Derived classes must implement setDirtyFlagForParamMap()
   to mark the owner state as modified when parameters change.
 
+  Reading is performed by the non-virtual paramGet(), which looks through
+  the local table, computed variables and (in derived classes) the inherited
+  parameter chain. Derived classes expose their inheritance sources by
+  overriding paramHierarchyProvider().
+
 */
 #ifndef SDPARAMMAP_H
 #define SDPARAMMAP_H
 
 #include "library/SdStringMap.h"
+
+#include <QSet>
+#include <functional>
 
 class SdUndo;
 
@@ -28,53 +36,137 @@ class SdParamMap
   protected:
     SdStringMap mParamTable; //!< Local parameter table storing key-value pairs
 
+    //!
+    //! \brief paramGetLocal Read parameter from the own local table only
+    //!
+    bool paramGetLocal( const QString &key, QString &val ) const
+      {
+      auto it = mParamTable.constFind( key );
+      if( it == mParamTable.constEnd() )
+        return false;
+      val = it.value();
+      return true;
+      }
+
+    //!
+    //! \brief paramGetVariable Return computed (not stored) parameter
+    //! \return                 true if the key is a computed parameter of this object
+    //!
+    virtual bool paramGetVariable( const QString &key, QString &val ) const
+      { Q_UNUSED(key) Q_UNUSED(val) return false; }
+
+    //!
+    //! \brief paramHierarchyProvider Enumerate parameter providers (excluding this)
+    //!                               in descending priority order.
+    //! \param fun                    Called for each provider. Returning true stops
+    //!                               the walk and makes this function return true.
+    //! \return                       true if fun() returned true for some provider
+    //!
+    virtual bool paramHierarchyProvider( std::function<bool(const SdParamMap *map)> fun ) const
+      { Q_UNUSED(fun) return false; }
+
+    //!
+    //! \brief paramGetInherited Look for parameter in sources other than this object
+    //! \return                  true if the key is found
+    //!
+    bool paramGetInherited( const QString &key, QString &val ) const
+      {
+      return paramHierarchyProvider( [key,&val]( const SdParamMap *map ) -> bool {
+        return map->paramGetLocal( key, val ) || map->paramGetVariable( key, val );
+        } );
+      }
+
+    //!
+    //! \brief paramCleanInherited Remove from map the pairs which exactly repeat
+    //!                            an inherited parameter
+    //!
+    SdStringMap paramCleanInherited( const SdStringMap &map ) const
+      {
+      SdStringMap result;
+      for( auto i = map.cbegin(); i != map.cend(); ++i ) {
+        QString inherited;
+        if( paramGetInherited( i.key(), inherited ) && inherited == i.value() )
+          continue;
+        result.insert( i.key(), i.value() );
+        }
+      return result;
+      }
+
   public:
     //!
-    //! \brief paramContains Test if a parameter is present in the local table
-    //! \param key           Key of the parameter
-    //! \return              true if a parameter with the given key is present in the local table
+    //! \brief paramGet Read parameter with respect to variables and inheritance
+    //! \param key      Key of the parameter
+    //! \param val      Destination for the value
+    //! \return         true if the parameter is found (val may be empty)
     //!
-    virtual bool       paramContains( const QString &key ) const { return mParamTable.contains( key ); }
+    bool               paramGet( const QString &key, QString &val ) const
+      {
+      return paramGetLocal( key, val )
+          || paramGetVariable( key, val )
+          || paramGetInherited( key, val );
+      }
 
     //!
-    //! \brief paramGet      Get parameter value from the local table
-    //! \param key           Key of the parameter
-    //! \return              Parameter value, or an empty string if the key is not present
+    //! \brief paramTableGetInherited Collect inherited parameters from the hierarchy
+    //! \return                       Table where the most priority source wins
     //!
-    virtual QString    paramGet( const QString &key ) const { return mParamTable.value( key ); }
+    SdStringMap        paramTableGetInherited() const
+      {
+      SdStringMap result;
+      paramHierarchyProvider( [&result]( const SdParamMap *map ) -> bool {
+        //First source wins, so insert only keys not collected yet
+        const SdStringMap &table = map->paramTableGet();
+        for( auto i = table.cbegin(); i != table.cend(); ++i )
+          if( !result.contains( i.key() ) )
+            result.insert( i.key(), i.value() );
+        return false;
+        } );
+      return result;
+      }
 
     //!
-    //! \brief paramSet      Set parameter value in the local table
-    //! \param key           Key of the parameter
-    //! \param val           Value to assign to the parameter
-    //! \param undo          Undo object to record the change, or nullptr if undo is not required
+    //! \brief paramSet Set parameter value in the local table
+    //!                 Values equal to inherited ones are not stored
     //!
-    virtual void       paramSet( const QString &key, const QString &val, SdUndo *undo );
+    void               paramSet( const QString &key, const QString &val, SdUndo *undo );
 
     //!
-    //! \brief paramDelete   Delete parameter from the local table
-    //! \param key           Key of the parameter
-    //! \param undo          Undo object to record the change, or nullptr if undo is not required
+    //! \brief paramDelete Delete parameter from the local table
     //!
-    virtual void       paramDelete( const QString &key, SdUndo *undo );
+    void               paramDelete( const QString &key, SdUndo *undo );
 
     //!
-    //! \brief paramTable    Get the full local parameter table
-    //! \return              Constant reference to the local parameter table
+    //! \brief paramTableGet Get the full local parameter table
     //!
-    const SdStringMap &paramTable() const { return mParamTable; }
+    const SdStringMap &paramTableGet() const { return mParamTable; }
+
+    //!
+    //! \brief paramTable Compatibility wrapper over paramTableGet()
+    //!
+    const SdStringMap &paramTable() const { return paramTableGet(); }
 
     //!
     //! \brief paramTableSet Replace the full local parameter table
-    //! \param map           New parameter table
-    //! \param undo          Undo object to record the change, or nullptr if undo is not required
+    //!                      Values equal to inherited ones are not stored
     //!
-    virtual void       paramTableSet( const SdStringMap &map, SdUndo *undo );
+    void               paramTableSet( const SdStringMap &map, SdUndo *undo );
+
+    //!
+    //! \brief clearInherited Remove from the local table all parameters which
+    //!                       exactly repeat inherited ones. Intended for
+    //!                       upgrading projects created before inheritance support.
+    //!
+    void               clearInherited( SdUndo *undo );
 
     //!
     //! \brief setDirtyFlagForParamMap Mark the owner state as modified after parameter changes
     //!
     virtual void       setDirtyFlagForParamMap() = 0;
+
+    //!
+    //! \brief invalidParamNames Names of system parameters which must not be edited
+    //!
+    static const QSet<QString> &invalidParamNames();
   };
 
 #endif // SDPARAMMAP_H

@@ -107,27 +107,6 @@ SdObject *SdContainer::behindPoint(quint64 classMask, SdPoint p, int *state)
 
 
 
-//Return param value from hierarchy. We start from local table
-// if param present in local table - return it
-// If no param in local table then we look at parent container
-// if no parent then return empty string
-QString SdContainer::paramHierarchy(const QString key) const
-  {
-  //We start from local table
-  // if param present in local table - return it
-  if( mParamTable.contains(key) )
-    return mParamTable.value(key);
-
-  // If no param in local table then we look at parent container
-  if( getParent() )
-    return getParent()->paramHierarchy(key);
-
-  // if no parent then return empty string
-  return QString();
-  }
-
-
-
 
 
 

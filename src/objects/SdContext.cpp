@@ -19,7 +19,6 @@ Description
 #include "SdEnvir.h"
 #include "SdConverterText.h"
 #include "SdProjectItem.h"
-#include "SdProject.h"
 #include <QPainter>
 #include <QFont>
 #include <QDebug>
@@ -33,19 +32,12 @@ SdContext::SdContext(SdPoint grid, QPainter *painter, const SdProjectItem *item)
   mTransform(),
   mScaler(1.0),
   mAngle(0),
+  mParamMap(item),
   mMirror(false),
   mPairLayer(false),
   mOverOn(false),      //True if overriding is on
   mZeroOn(false)       //True if overriding zero width line on
   {
-  if( item != nullptr ) {
-    //Push project of item into param stack
-    SdProject *prj = item->getProject();
-    if( prj != nullptr )
-      mParamMapStack.push( prj );
-    //Push project item itself
-    mParamMapStack.push( item );
-    }
   mShowFields = SdEnvir::instance()->mShowFields;
   }
 

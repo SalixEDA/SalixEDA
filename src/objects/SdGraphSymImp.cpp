@@ -124,16 +124,18 @@ QString SdGraphSymImp::pinNetName(const QString pinName) const
 //Setup full param table
 void SdGraphSymImp::paramTableSet(const SdStringMap &map, SdUndo *undo, SdGraphPartImp *partImp)
   {
+  const SdStringMap clean = paramCleanInherited( map );
+
   //If there undo then save previous param table
   if( undo != nullptr )
     undo->prop( &mParamTable );
 
   //Setup new table
-  mParamTable = map;
+  mParamTable = clean;
 
   //If called not from partImp and mPartImp present then replace table in mPartImp
   if( partImp == nullptr && mPartImp )
-    mPartImp->paramTableSet( map, undo, this );
+    mPartImp->paramTableSet( clean, undo, this );
   }
 
 
@@ -141,13 +143,43 @@ void SdGraphSymImp::paramTableSet(const SdStringMap &map, SdUndo *undo, SdGraphP
 
 
 
-QString SdGraphSymImp::paramGet(const QString &key) const
+bool SdGraphSymImp::paramGetVariable( const QString &key, QString &val ) const
   {
-  if( key == "REF" ) return ident();
-  if( key == "REF_ID" ) return identPrefix();
-  if( key == "LOG_SECTION" ) return identLogSection();
-  if( key == "LOG_PART" ) return identLogPart();
-  return SdGraphSymPinsMap::paramGet( key );
+  if( key == "REF" ) { val = ident(); return true; }
+  if( key == "REF_ID" ) { val = identPrefix(); return true; }
+  if( key == "LOG_SECTION" ) { val = identLogSection(); return true; }
+  if( key == "LOG_PART" ) { val = identLogPart(); return true; }
+  return false;
+  }
+
+
+
+
+
+//!
+//! \brief paramHierarchyProvider Enumerate parameter providers (excluding this)
+//!                               in descending priority order.
+//! \param fun                    Called for each provider. Returning true stops
+//!                               the walk and makes this function return true.
+//! \return                       true if fun() returned true for some provider
+//!
+bool SdGraphSymImp::paramHierarchyProvider( std::function<bool(const SdParamMap *map)> fun ) const
+  {
+  SdPItemSheet *sheet = getSheet();
+  if( mSymbol    && fun( mSymbol ) )    return true;
+  if( mComponent && fun( mComponent ) ) return true;
+  if( sheet ) {
+    if( fun( sheet ) ) return true;
+    if( SdProject *prj = sheet->getProject() )
+      if( fun( prj ) ) return true;
+    }
+  if( mPartImp && fun( mPartImp ) ) return true;
+  if( mPart    && fun( mPart ) )    return true;
+  if( sheet ) {
+    if( SdPItemPlate *plate = sheet->getPlate( mOrigin ) )
+      if( fun( plate ) ) return true;
+    }
+  return false;
   }
 
 
@@ -251,7 +283,8 @@ void SdGraphSymImp::linkAutoPart(SdUndo *undo)
 //Get BOM item line
 QString SdGraphSymImp::getBomItemLine() const
   {
-  QString bom = paramGet( QStringLiteral("bom") );
+  QString bom;
+  paramGet( QStringLiteral("bom"), bom );
   if( bom.isEmpty() )
     return bom;
 
@@ -271,7 +304,8 @@ QString SdGraphSymImp::getBomItemLine() const
 //Get ident prefix
 QString SdGraphSymImp::identPrefix() const
   {
-  return paramGet( stdParamPrefix );
+  QString val;
+  return paramGetLocal( stdParamPrefix, val ) ? val : QString();
   }
 
 
@@ -346,7 +380,9 @@ void SdGraphSymImp::identInfoSet( int logNumber, int logSection)
 //Get full visual value of part aka smt32f417vgt
 QString SdGraphSymImp::value() const
   {
-  return paramGet( stdParamValue );
+  QString val;
+  paramGet( stdParamValue, val );
+  return val;
   }
 
 
@@ -1009,13 +1045,16 @@ bool SdGraphSymImp::upgradeProjectItem(SdUndo *undo, QWidget *parent)
       //Replace params which has no variants
       //B065 When upgrading component don't changed ident (and perhaps - value)
       SdStringMap newMap;
-      for( auto iter = mParamTable.cbegin(); iter != mParamTable.cend(); iter++ )
-        if( mComponent->isFieldPresent( iter.key() ) || !mComponent->paramContains( iter.key() ) )
+      for( auto iter = mParamTable.cbegin(); iter != mParamTable.cend(); iter++ ) {
+        QString componentValue;
+        const bool componentHasParam = mComponent->paramGet( iter.key(), componentValue );
+        if( mComponent->isFieldPresent( iter.key() ) || !componentHasParam )
           //If field present in variant table then leave field value
           newMap.insert( iter.key(), iter.value() );
         else
           //Replace field
-          newMap.insert( iter.key(), mComponent->paramGet( iter.key() ) );
+          newMap.insert( iter.key(), componentValue );
+        }
 
       //Autodelete all referenced objects
       if( dcomp ) dcomp->autoDelete( undo );

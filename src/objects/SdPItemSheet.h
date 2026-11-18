@@ -47,7 +47,12 @@ class SdPItemSheet : public SdProjectItem
     bool                   getNetFromPoint( SdPoint p, QString &dest );
 
     //Get visual sheet index
-    int                    getSheetIndex() const { return paramGet( QString(SD_SHEET_INDEX_PARAM) ).toInt(); }
+    int                    getSheetIndex() const
+      {
+      QString val;
+      paramGet( QString(SD_SHEET_INDEX_PARAM), val );
+      return val.toInt();
+      }
 
     //Set visual sheet index
     void                   setSheetIndex( int index, SdUndo *undo ) { paramSet( QString(SD_SHEET_INDEX_PARAM), QString::number( index ), undo ); }

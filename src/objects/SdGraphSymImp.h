@@ -25,6 +25,8 @@ Description
 #include "SdTextImplement.h"
 #include "SdPartImpInfo.h"
 
+#include <functional>
+
 
 #define SD_TYPE_SYM_IMP "SymImp"
 
@@ -93,13 +95,6 @@ class SdGraphSymImp : public SdGraphSymPinsMap
     //Params with local param table
     //Setup full param table
     void              paramTableSet( const SdStringMap &map, SdUndo *undo, SdGraphPartImp *partImp );
-
-    //!
-    //! \brief paramGet      Get parameter value from the local table
-    //! \param key           Key of the parameter
-    //! \return              Parameter value, or an empty string if the key is not present
-    //!
-    virtual QString   paramGet( const QString &key ) const override;
 
     //Get BOM item line
     QString           getBomItemLine() const;
@@ -221,6 +216,20 @@ class SdGraphSymImp : public SdGraphSymPinsMap
     //Find snap point on object
     virtual void      snapPoint(SdSnapInfo *snap) override;
 
+
+  protected:
+    //Computed parameters of this symbol implementation
+    virtual bool      paramGetVariable( const QString &key, QString &val ) const override;
+
+
+    //!
+    //! \brief paramHierarchyProvider Enumerate parameter providers (excluding this)
+    //!                               in descending priority order.
+    //! \param fun                    Called for each provider. Returning true stops
+    //!                               the walk and makes this function return true.
+    //! \return                       true if fun() returned true for some provider
+    //!
+    virtual bool      paramHierarchyProvider( std::function<bool(const SdParamMap *map)> fun ) const override;
 
   private:
     SdPItemSheet     *getSheet() const;

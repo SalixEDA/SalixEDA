@@ -556,3 +556,21 @@ QImage SdProjectItem::drawImage(int width, int height, bool currentLayers)
 
 
 
+
+
+
+//!
+//! \brief paramHierarchyProvider Enumerate parameter providers (excluding this)
+//!                               in descending priority order.
+//! \param fun                    Called for each provider. Returning true stops
+//!                               the walk and makes this function return true.
+//! \return                       true if fun() returned true for some provider
+//!
+bool SdProjectItem::paramHierarchyProvider(std::function<bool (const SdParamMap *)> fun) const
+  {
+  SdProject *prj = getProject();
+  return prj != nullptr && fun( prj );
+  }
+
+
+

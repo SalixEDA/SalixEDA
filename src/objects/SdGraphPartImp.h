@@ -175,15 +175,8 @@ class SdGraphPartImp : public SdGraphTraced, public SdParamMap
     void              setIdentIndex( int index );
 
     //Parameters
-    //Params with local param table
-    //Test if param present in local table
-    virtual bool      paramContains( const QString &key ) const override;
-
-    //Get param value from local table
-    virtual QString   paramGet( const QString &key ) const override;
-
     //Setup full param table
-    virtual void      paramTableSet( const SdStringMap &map, SdUndo *undo ) override;
+    void              paramTableSet( const SdStringMap &map, SdUndo *undo );
     void              paramTableSet( const SdStringMap &map, SdUndo *undo, SdGraphSymImp *symImp );
 
     //!
@@ -267,6 +260,17 @@ class SdGraphPartImp : public SdGraphTraced, public SdParamMap
     //! \param map        Map for holes conversion
     //!
     virtual void         accumHoles( Sd3drModel &model, Sd3drFaceList &faceList, SdPvStratum stratum, const QMatrix4x4 &map ) const override;
+
+  protected:
+
+    //!
+    //! \brief paramHierarchyProvider Enumerate parameter providers (excluding this)
+    //!                               in descending priority order.
+    //! \param fun                    Called for each provider. Returning true stops
+    //!                               the walk and makes this function return true.
+    //! \return                       true if fun() returned true for some provider
+    //!
+    virtual bool         paramHierarchyProvider( std::function<bool(const SdParamMap *map)> fun ) const override;
 
   private:
     void                 updatePinsPositions();

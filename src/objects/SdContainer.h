@@ -88,13 +88,6 @@ class SdContainer : public SdObject, public SdParamMap
     //!
     virtual void setDirtyFlagForParamMap() override { setProjectDirtyFlag(); }
 
-    //Return param value from hierarchy. We start from local table
-    // if param present in local table - return it
-    // If no param in local table then we look at parent container
-    // if no parent then return empty string
-    QString      paramHierarchy( const QString key ) const;
-
-
   private:
     void         clearChildList();
 

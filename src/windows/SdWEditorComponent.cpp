@@ -461,7 +461,8 @@ void SdWEditorComponent::paramAdd()
   {
   QString key = QInputDialog::getText( this, tr("Param name"), tr("Enter param name") );
   if( !key.isEmpty() ) {
-    if( mComponent->paramContains(key) )
+    QString val;
+    if( mComponent->paramGet( key, val ) )
       QMessageBox::warning( this, tr("Warning!"), tr("Param with this name already exist. Enter another name.") );
     else {
       mUndo->begin( tr("Append param"), mComponent, false );
@@ -479,9 +480,11 @@ void SdWEditorComponent::paramAddDefault()
   if( def.exec() ) {
     mUndo->begin( tr("Append default params"), mComponent, false );
     QStringList paramList = def.defParamList();
-    for( const QString &param : std::as_const(paramList) )
-      if( !mComponent->paramContains(param) )
+    for( const QString &param : std::as_const(paramList) ) {
+      QString val;
+      if( !mComponent->paramGet( param, val ) )
         paramAddInt( param, SdDParamEditor::defParamValue(param, mComponent, this) );
+      }
     }
   }
 

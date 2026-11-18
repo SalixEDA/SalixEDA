@@ -226,12 +226,6 @@ class SdPad
     //!
     void        rebuildCache();
 
-  private:
-    //!
-    //! \brief rebuild3dModel Rebuilds 3d model representation of pad
-    //!
-    void        rebuild3dModel();
-
     //!
     //! \brief isEmpty Checks if pad is empty
     //! \return        True if pad has no size
@@ -243,6 +237,11 @@ class SdPad
     //! \return          True if pad has hole
     //!
     bool        isThrough() const { return mHoleDiametr > 0; }
+
+    //!
+    //! \brief rebuild3dModel Rebuilds 3d model representation of pad
+    //!
+    void        rebuild3dModel();
 
     //!
     //! \brief json Overloaded function to write object content into json writer

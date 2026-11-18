@@ -710,7 +710,9 @@ QString SdPExport_Bom::globalParam(const QString paramName) const
   if( paramName == stdParamPageIndex )
     return QString::number(mPageIndex);
   SdProject *project = mProjectItem->getProject();
-  return project->paramGet( paramName );
+  QString val;
+  project->paramGet( paramName, val );
+  return val;
   }
 
 

@@ -399,8 +399,13 @@ void SdWProjectTree::cmObjectSort()
     if( item1 == nullptr || item2 == nullptr ) return false;
     //Special case for sheets
     //We compare it by its numbers
-    if( item1->getClass() == dctSheet && item2->getClass() == dctSheet )
-      return item1->paramGet( SD_SHEET_INDEX_PARAM ).compare( item2->paramGet( SD_SHEET_INDEX_PARAM ), Qt::CaseInsensitive ) < 0;
+    if( item1->getClass() == dctSheet && item2->getClass() == dctSheet ) {
+      QString index1;
+      QString index2;
+      item1->paramGet( SD_SHEET_INDEX_PARAM, index1 );
+      item2->paramGet( SD_SHEET_INDEX_PARAM, index2 );
+      return index1.compare( index2, Qt::CaseInsensitive ) < 0;
+      }
     return item1->getTitle().compare( item2->getTitle(), Qt::CaseInsensitive ) < 0;
     } );
 

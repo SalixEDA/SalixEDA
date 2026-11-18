@@ -22,8 +22,11 @@ SdScriptParamRef::SdScriptParamRef()
 
 QString SdScriptParamRef::valueGet()
   {
-  if( checkRef() )
-    return mRef->paramGet( mParam );
+  if( checkRef() ) {
+    QString val;
+    mRef->paramGet( mParam, val );
+    return val;
+    }
   return mValue;
   }
 

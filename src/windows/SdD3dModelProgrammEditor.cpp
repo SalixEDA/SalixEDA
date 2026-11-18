@@ -189,7 +189,9 @@ SdD3dModelProgrammEditor::SdD3dModelProgrammEditor(const QString id, QWidget *pa
     }
   else {
     mTitle->setText( mRich->getTitle() );
-    mDescription->setText( mRich->paramGet(stdParam3dModelProgramm) );
+    QString val;
+    mRich->paramGet( stdParam3dModelProgramm, val );
+    mDescription->setText( val );
     mTextEdit->setPlainText( mRich->contents() );
     compile();
     mPreview->fitItem();

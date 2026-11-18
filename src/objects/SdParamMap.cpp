@@ -22,13 +22,28 @@ Description
 
 
 //!
-//! \brief paramSet      Set parameter value in the local table
-//! \param key           Key of the parameter
-//! \param val           Value to assign to the parameter
-//! \param undo          Undo object to record the change, or nullptr if undo is not required
+//! \brief paramSet Set parameter value in the local table
+//!                 A value which exactly repeats an inherited one is not stored
 //!
 void SdParamMap::paramSet(const QString &key, const QString &val, SdUndo *undo)
   {
+  QString inherited;
+  const bool sameInherited = paramGetInherited( key, inherited ) && inherited == val;
+
+  auto it = mParamTable.constFind( key );
+  if( sameInherited ) {
+    //Stored copy is now redundant
+    if( it == mParamTable.constEnd() )
+      return;
+    if( undo != nullptr )
+      undo->stringMapItem( &mParamTable, key );
+    mParamTable.erase( it );
+    return;
+    }
+
+  if( it != mParamTable.constEnd() && it.value() == val )
+    return;
+
   if( undo != nullptr )
     undo->stringMapItem( &mParamTable, key );
   mParamTable.insert( key, val );
@@ -39,15 +54,16 @@ void SdParamMap::paramSet(const QString &key, const QString &val, SdUndo *undo)
 
 
 //!
-//! \brief paramDelete   Delete parameter from the local table
-//! \param key           Key of the parameter
-//! \param undo          Undo object to record the change, or nullptr if undo is not required
+//! \brief paramDelete Delete parameter from the local table
 //!
 void SdParamMap::paramDelete(const QString &key, SdUndo *undo)
   {
+  auto it = mParamTable.constFind( key );
+  if( it == mParamTable.constEnd() )
+    return;
   if( undo != nullptr )
     undo->stringMapItem( &mParamTable, key );
-  mParamTable.remove( key );
+  mParamTable.erase( it );
   }
 
 
@@ -56,13 +72,47 @@ void SdParamMap::paramDelete(const QString &key, SdUndo *undo)
 
 //!
 //! \brief paramTableSet Replace the full local parameter table
-//! \param map           New parameter table
-//! \param undo          Undo object to record the change, or nullptr if undo is not required
+//!                      Pairs which repeat inherited parameters are dropped
 //!
 void SdParamMap::paramTableSet(const SdStringMap &map, SdUndo *undo)
   {
+  const SdStringMap clean = paramCleanInherited( map );
   if( undo != nullptr )
     undo->prop( &mParamTable ).post( [this]() { setDirtyFlagForParamMap(); } );
-  mParamTable = map;
+  mParamTable = clean;
   setDirtyFlagForParamMap();
+  }
+
+
+
+
+
+//!
+//! \brief clearInherited Remove from the local table all parameters which exactly
+//!                       repeat inherited ones
+//!
+void SdParamMap::clearInherited(SdUndo *undo)
+  {
+  const SdStringMap clean = paramCleanInherited( mParamTable );
+  if( clean.count() == mParamTable.count() )
+    return;
+  if( undo != nullptr )
+    undo->prop( &mParamTable ).post( [this]() { setDirtyFlagForParamMap(); } );
+  mParamTable = clean;
+  setDirtyFlagForParamMap();
+  }
+
+
+
+
+
+//!
+//! \brief invalidParamNames Names of system parameters which must not be edited
+//!
+const QSet<QString> &SdParamMap::invalidParamNames()
+  {
+  static const QSet<QString> names {
+    QStringLiteral("FILE_NAME")
+    };
+  return names;
   }

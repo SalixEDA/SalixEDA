@@ -202,8 +202,9 @@ void SdDNetPinsList::fillSourcePins()
             SdPtrConst<SdGraphSymImp> symImpPtr(obj);
             if( symImpPtr.isValid() ) {
               //Get Pins param from component
-              if( symImpPtr->paramContains( stdParamPins ) ) {
-                QString pinsString = symImpPtr->paramGet( stdParamPins ).simplified();
+              QString pinsValue;
+              if( symImpPtr->paramGet( stdParamPins, pinsValue ) ) {
+                QString pinsString = pinsValue.simplified();
                 //Get part imp
                 SdGraphPartImp *partImp = symImpPtr->getPartImp();
 
