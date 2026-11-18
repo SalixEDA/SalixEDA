@@ -91,6 +91,8 @@ class SdGraphPartPin : public SdGraph
 
     const SdPartPadList &getPartPadList() const { return mPadList; }
 
+    void        setPartPadList( const SdPartPadList &padList );
+
     // SdObject interface
   public:
     virtual QString   getType() const override { return QString( SD_TYPE_PART_PIN ); }

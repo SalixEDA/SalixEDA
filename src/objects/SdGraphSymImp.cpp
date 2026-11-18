@@ -122,7 +122,7 @@ QString SdGraphSymImp::pinNetName(const QString pinName) const
 
 
 //Setup full param table
-void SdGraphSymImp::paramTableSet(const SdStringMap map, SdUndo *undo, SdGraphPartImp *partImp)
+void SdGraphSymImp::paramTableSet(const SdStringMap &map, SdUndo *undo, SdGraphPartImp *partImp)
   {
   //If there undo then save previous param table
   if( undo != nullptr )
@@ -134,6 +134,20 @@ void SdGraphSymImp::paramTableSet(const SdStringMap map, SdUndo *undo, SdGraphPa
   //If called not from partImp and mPartImp present then replace table in mPartImp
   if( partImp == nullptr && mPartImp )
     mPartImp->paramTableSet( map, undo, this );
+  }
+
+
+
+
+
+
+QString SdGraphSymImp::paramGet(const QString &key) const
+  {
+  if( key == "REF" ) return ident();
+  if( key == "REF_ID" ) return identPrefix();
+  if( key == "LOG_SECTION" ) return identLogSection();
+  if( key == "LOG_PART" ) return identLogPart();
+  return SdGraphSymPinsMap::paramGet( key );
   }
 
 
@@ -267,8 +281,25 @@ QString SdGraphSymImp::identPrefix() const
 QString SdGraphSymImp::ident() const
   {
   if( mLogSection )
-    return QString("%1%2.%3").arg( identPrefix() ).arg( mLogNumber ).arg( mLogSection );
-  return QString("%1%2").arg( identPrefix() ).arg( mLogNumber );
+    return QString("%1%2.%3").arg( identPrefix(), identLogPart(), identLogSection() );
+  return QString("%1%2").arg( identPrefix(), identLogPart() );
+  }
+
+
+
+
+QString SdGraphSymImp::identLogSection() const
+  {
+  if( mLogSection )
+    return QString::number( mLogSection );
+  return QString{};
+  }
+
+
+
+QString SdGraphSymImp::identLogPart() const
+  {
+  return QString::number( mLogNumber );
   }
 
 

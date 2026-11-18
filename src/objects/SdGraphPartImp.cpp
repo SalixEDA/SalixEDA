@@ -340,7 +340,7 @@ void SdGraphPartImp::setIdentIndex(int index)
 
 
 
-bool SdGraphPartImp::paramContains(const QString key) const
+bool SdGraphPartImp::paramContains(const QString &key) const
   {
   //If there section and section contains param then return true
   if( mSections.count() && mSections.at(0).mSymImp && mSections.at(0).mSymImp->paramContains(key) )
@@ -351,7 +351,7 @@ bool SdGraphPartImp::paramContains(const QString key) const
 
 
 
-QString SdGraphPartImp::paramGet(const QString key) const
+QString SdGraphPartImp::paramGet(const QString &key) const
   {
   //If there section and section contains param then return param from section
   if( mSections.count() && mSections.at(0).mSymImp && mSections.at(0).mSymImp->paramContains(key) )

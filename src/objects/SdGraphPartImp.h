@@ -177,10 +177,10 @@ class SdGraphPartImp : public SdGraphTraced, public SdParamMap
     //Parameters
     //Params with local param table
     //Test if param present in local table
-    virtual bool      paramContains( const QString key ) const override;
+    virtual bool      paramContains( const QString &key ) const override;
 
     //Get param value from local table
-    virtual QString   paramGet( const QString key ) const override;
+    virtual QString   paramGet( const QString &key ) const override;
 
     //Setup full param table
     virtual void      paramTableSet( const SdStringMap &map, SdUndo *undo ) override;

@@ -174,74 +174,6 @@ struct SdKiCadStroke : public SdSeGroup<SdKiCadStroke>
 
 
 
-/*
-
-struct SdKiCadCircle : public SdKiCadGrouped<SdKiCadCircle>
-  {
-    SdKiCadSdPoint mCenter;
-    SdKiCadSdPoint mEnd;
-    SdKiCadStroke  mStroke;
-    SdKiCadString  mLayer;
-    SdKiCadYesNo   mFilled;
-
-    inline static SdKiCadTokenMap<SdKiCadCircle> tokenMap = {
-      { "center", sdKiCad<SdKiCadCircle,&SdKiCadCircle::mCenter> },
-      { "end",    sdKiCad<SdKiCadCircle,&SdKiCadCircle::mEnd> },
-      { "stroke", sdKiCad<SdKiCadCircle,&SdKiCadCircle::mStroke> },
-      { "layer",  sdKiCad<SdKiCadCircle,&SdKiCadCircle::mLayer> },
-      { "fill",   sdKiCad<SdKiCadCircle,&SdKiCadCircle::mFilled> }
-    };
-
-    bool isValid() const { return mCenter.isValid() && mEnd.isValid() && mLayer.isValid() && (mFilled.isYes() || mStroke.isValid()); }
-  };
-
-
-
-struct SdKiCadZoneConnection : public SdKiCadMap<SdKiCadZoneConnection>
-  {
-    enum {
-      padNone,
-      padThermal,
-      padSolid
-    };
-
-    inline static const QMap<QString,int> mTokenMap = {
-        { "padNone",    padNone },
-        { "padThermal", padThermal },
-        { "padSolid",   padSolid }
-      };
-  };
-
-
-
-
-struct SdKiCadPad : public SdKiCadGrouped<SdKiCadPad>
-  {
-    SdKiCadSdPointWithAngle mPosWithRotation;
-    SdKiCadSdPoint          mSize;
-    SdKiCadCoord            mDrill;
-    SdKiCadStringList       mLayerList;
-    SdKiCadDouble           mRoundRectRatio;
-    SdKiCadCoord            mSolderMaskMargin;
-    SdKiCadCoord            mSolderPasteMargin;
-    SdKiCadDouble           mSolderPasteRatio;
-    SdKiCadZoneConnection   mZoneConnection;
-
-    inline static const SdKiCadTokenMap<SdKiCadPad> tokenMap = {
-      { "at",                  sdKiCad<SdKiCadPad,&SdKiCadPad::mPosWithRotation> },
-      { "size",                sdKiCad<SdKiCadPad,&SdKiCadPad::mSize> },
-      { "drill",               sdKiCad<SdKiCadPad,&SdKiCadPad::mDrill> },
-      { "layers",              sdKiCad<SdKiCadPad,&SdKiCadPad::mLayerList> },
-      { "roundrect_rratio",    sdKiCad<SdKiCadPad,&SdKiCadPad::mRoundRectRatio> },
-      { "solder_mask_margin",  sdKiCad<SdKiCadPad,&SdKiCadPad::mSolderMaskMargin> },
-      { "solder_paste_margin", sdKiCad<SdKiCadPad,&SdKiCadPad::mSolderPasteMargin> },
-      { "solder_paste_ratio",  sdKiCad<SdKiCadPad,&SdKiCadPad::mSolderPasteRatio> },
-      { "zone_connection",     sdKiCad<SdKiCadPad,&SdKiCadPad::mZoneConnection> }
-    };
-
-  };
-
-*/
 
 
 struct SdKiCadFpTextAt : public SdSeGroup<SdKiCadFpTextAt>
@@ -304,7 +236,7 @@ struct SdKiCadFpTextJustify : public SdSeGroupValidable<SdKiCadFpTextJustify>
       {"right",  sdSeParseFlag<SdKiCadFpTextJustify, &SdKiCadFpTextJustify::mRight>},
       {"bottom", sdSeParseFlag<SdKiCadFpTextJustify, &SdKiCadFpTextJustify::mBottom>},
       {"top",    sdSeParseFlag<SdKiCadFpTextJustify, &SdKiCadFpTextJustify::mTop>},
-      {"mirro",  sdSeParseFlag<SdKiCadFpTextJustify, &SdKiCadFpTextJustify::mMirror>},
+      {"mirror", sdSeParseFlag<SdKiCadFpTextJustify, &SdKiCadFpTextJustify::mMirror>},
       };
   };
 
@@ -464,6 +396,259 @@ struct SdKiCadFpPoly : public SdSeGroup<SdKiCadFpPoly>
 
     bool isValid() const { return !mPts.mPoints.isEmpty() && mLayer.isValid(); }
   };
+
+
+
+
+
+struct SdKiCadZoneConnection : public SdSeGroupValidable<SdKiCadZoneConnection>
+  {
+    enum {
+      padNone,
+      padThermal,
+      padSolid
+    };
+
+    int mValue = padNone; //!< Raw KiCad value: 0 - none, 1 - thermal, 2 - solid
+
+    inline static const SdSeSerialList<SdKiCadZoneConnection> serialList = {
+      sdSeScanInt<SdKiCadZoneConnection, &SdKiCadZoneConnection::mValue>
+    };
+
+    int connection() const { return mValue == 1 ? padThermal : (mValue == 2 ? padSolid : padNone); }
+  };
+
+
+
+struct SdKiCadFpPadAt : public SdSeGroup<SdKiCadFpPadAt>
+  {
+    int mPosX;
+    int mPosY;
+    int mAngle = 0;
+
+    inline static const SdSeSerialList<SdKiCadFpPadAt> serialList = {
+      sdSeScanIntScaled<SdKiCadFpPadAt, &SdKiCadFpPadAt::mPosX, SdKiCadFpScale >,
+      sdSeScanIntScaled<SdKiCadFpPadAt, &SdKiCadFpPadAt::mPosY, SdKiCadFpScale >,
+      sdSeScanIntScaled<SdKiCadFpPadAt, &SdKiCadFpPadAt::mAngle, SdKiCadFpAngleScale, SdSeOptional >
+    };
+  };
+
+
+struct SdKiCadFpPadSize : public SdSeGroup<SdKiCadFpPadSize>
+  {
+    int mSizeX;
+    int mSizeY;
+
+    inline static const SdSeSerialList<SdKiCadFpPadSize> serialList = {
+      sdSeScanIntScaled<SdKiCadFpPadSize, &SdKiCadFpPadSize::mSizeX, SdKiCadFpScale >,
+      sdSeScanIntScaled<SdKiCadFpPadSize, &SdKiCadFpPadSize::mSizeY, SdKiCadFpScale >
+    };
+  };
+
+
+
+
+//[(drill [oval] DIAMETER [WIDTH] [(offset X Y)])]
+struct SdKiCadFpPadDrill : public SdSeGroupValidable<SdKiCadFpPadDrill>
+  {
+    QString          mOval;
+    int              mDiameter = 0;
+    int              mWidth = 0;
+    SdKiCadFpPadSize mOffset;
+
+    inline static const SdSeSerialList<SdKiCadFpPadDrill> serialList = {
+      sdSeScanName<SdKiCadFpPadDrill, &SdKiCadFpPadDrill::mOval, SdSeOptional>,
+      sdSeScanIntScaled<SdKiCadFpPadDrill, &SdKiCadFpPadDrill::mDiameter, SdKiCadFpScale >,
+      sdSeScanIntScaled<SdKiCadFpPadDrill, &SdKiCadFpPadDrill::mWidth, SdKiCadFpScale, SdSeOptional >
+    };
+
+    inline static const SdSeTokenMap<SdKiCadFpPadDrill> tokenMap = {
+      { "offset", sdSeParse<SdKiCadFpPadDrill, &SdKiCadFpPadDrill::mOffset> }
+    };
+  };
+
+
+struct SdKiCadFpPadLayers : public SdSeGroupValidable<SdKiCadFpPadLayers>
+  {
+    QStringList mList;
+
+    void scan( SdScanerSe *scaner )
+      {
+      // (layers "F.Cu" "F.Paste" "F.Mask") - строк может быть несколько,
+      // в старых файлах слои могли быть именами (*.Cu *.Mask)
+      while( scaner->token() != ')' && !scaner->isError() ) {
+        QString str;
+        if( !scaner->tokenNeedValue( 's', 'n', str, "Need pad layer name" ) ) return;
+        mList.append( str );
+        }
+      scaner->tokenNeed( ')' );
+      epilog( scaner );
+      }
+
+    const QStringList &list() const { return mList; }
+  };
+
+
+struct SdKiCadFpPadProperty : public SdSeSelector<SdKiCadFpPadProperty>
+  {
+    enum {
+      propBGA,
+      propFiducialGlob,
+      propFiducialLoc,
+      propTestpoint,
+      propHeatsink,
+      propCatellated,
+    };
+
+    inline static const SdSeSelectorMap selectorMap = {
+      { "pad_prop_bga",           propBGA },
+      { "pad_prop_fiducial_glob", propFiducialGlob },
+      { "pad_prop_fiducial_loc",  propFiducialLoc },
+      { "pad_prop_testpoint",     propTestpoint },
+      { "pad_prop_heatsink",      propHeatsink },
+      { "pad_prop_castellated",   propCatellated }
+    };
+  };
+
+
+struct SdKiCadFpPadChamferList : public SdSeGroup<SdKiCadFpPadChamferList>
+  {
+    bool mTopLeft  = false;
+    bool mTopRight = false;
+    bool mBotLeft  = false;
+    bool mBotRight = false;
+
+    inline static const SdSeTokenMap<SdKiCadFpPadChamferList> tokenMap = {
+      { "top_left",     sdSeParseFlag<SdKiCadFpPadChamferList, &SdKiCadFpPadChamferList::mTopLeft> },
+      { "top_right",    sdSeParseFlag<SdKiCadFpPadChamferList, &SdKiCadFpPadChamferList::mTopRight> },
+      { "bottom_left",  sdSeParseFlag<SdKiCadFpPadChamferList, &SdKiCadFpPadChamferList::mBotLeft> },
+      { "bottom_right", sdSeParseFlag<SdKiCadFpPadChamferList, &SdKiCadFpPadChamferList::mBotRight> }
+    };
+  };
+
+
+
+struct SdKiCadFpPadNet : public SdSeGroupValidable<SdKiCadFpPadNet>
+  {
+    int     mNumber = 0;
+    QString mName;
+
+    inline static const SdSeSerialList<SdKiCadFpPadNet> serialList = {
+      sdSeScanInt<SdKiCadFpPadNet, &SdKiCadFpPadNet::mNumber>,
+      sdSeScanStringOrName<SdKiCadFpPadNet, &SdKiCadFpPadNet::mName>
+    };
+  };
+
+
+/*
+(pad "NUMBER" TYPE SHAPE (at X Y [ANGLE]) [(locked)] (size X Y)
+  [(drill [oval] DIAMETER [WIDTH] [(offset X Y)])]
+  (layers "CANONICAL_LAYER_LIST")
+  [(property PROPERTY)]
+  [(remove_unused_layer)]
+  [(keep_end_layers)]
+  [(roundrect_rratio RATIO)]
+  [(chamfer_ratio RATIO)]
+  [(chamfer CORNER_LIST)]
+  [(net NUMBER "NAME")]
+  (uuid UUID)
+  [(pinfunction "PIN_FUNCTION")]
+  [(pintype "PIN_TYPE")]
+  [(die_length LENGTH)]
+  [(solder_mask_margin MARGIN)]
+  [(solder_paste_margin MARGIN)]
+  [(solder_paste_margin_ratio RATIO)]
+  [(clearance CLEARANCE)]
+  [(zone_connect ZONE)]
+  [(thermal_width WIDTH)]
+  [(thermal_gap DISTANCE)]
+  [(options (clearance CLEARANCE_TYPE) (anchor PAD_SHAPE))]
+  [(primitives GRAPHIC_ITEMS... (width WIDTH) [(fill yes)])]
+)
+   */
+struct SdKiCadPad : public SdSeGroup<SdKiCadPad>
+  {
+    enum PadType {
+      padThruHole,
+      padSmd,
+      padConnect,
+      padNpThruHole
+    };
+
+    enum PadShape {
+      padCircle,
+      padRect,
+      padOval,
+      padTrapezoid,
+      padRoundrect,
+      padCustom
+    };
+
+    QString                       mNumber;
+    int                           mType  = -1;
+    int                           mShape = -1;
+
+    SdKiCadFpPadAt                mPosWithRotation;
+    bool                          mLocked = false;
+    SdKiCadFpPadSize              mSize;
+    SdKiCadFpPadDrill             mDrill;
+    SdKiCadFpPadLayers            mLayers;
+    SdKiCadFpPadProperty          mProperty;
+    bool                          mRemoveUnusedLayer = false;
+    bool                          mKeepEndLayers     = false;
+    SdSeDouble                    mRoundRectRatio;
+    SdSeDouble                    mChamferRatio;
+    SdKiCadFpPadChamferList       mChamferList;
+    SdKiCadFpPadNet               mNet;
+    SdSeStringOrName              mUuid;
+    SdSeStringOrName              mPinFunction;
+    SdSeStringOrName              mPinType;
+    SdSeIntScaled<SdKiCadFpScale> mDieLength;
+    SdSeIntScaled<SdKiCadFpScale> mSolderMaskMargin;
+    SdSeIntScaled<SdKiCadFpScale> mSolderPasteMargin;
+    SdSeDouble                    mSolderPasteRatio;
+    SdSeIntScaled<SdKiCadFpScale> mClearance;
+    SdKiCadZoneConnection         mZoneConnection;
+    SdSeIntScaled<SdKiCadFpScale> mThermalWidth;
+    SdSeIntScaled<SdKiCadFpScale> mThermalGap;
+
+    inline static const SdSeSerialList<SdKiCadPad> serialList = {
+      sdSeScanString<SdKiCadPad, &SdKiCadPad::mNumber>,
+      sdSeScanSelector<SdKiCadPad, &SdKiCadPad::mType>( {"thru_hole", "smd", "connect", "np_thru_hole"} ),
+      sdSeScanSelector<SdKiCadPad, &SdKiCadPad::mShape>( {"circle", "rect", "oval", "trapezoid", "roundrect", "custom"} )
+    };
+
+    inline static const SdSeTokenMap<SdKiCadPad> tokenMap = {
+      { "at",                       sdSeParse<SdKiCadPad,&SdKiCadPad::mPosWithRotation> },
+      { "locked",                   sdSeParseFlagBraced<SdKiCadPad, &SdKiCadPad::mLocked> },
+      { "size",                     sdSeParse<SdKiCadPad,&SdKiCadPad::mSize> },
+      { "drill",                    sdSeParse<SdKiCadPad,&SdKiCadPad::mDrill> },
+      { "layers",                   sdSeParse<SdKiCadPad,&SdKiCadPad::mLayers> },
+      { "property",                 sdSeParse<SdKiCadPad,&SdKiCadPad::mProperty> },
+      { "remove_unused_layer",      sdSeParseFlagBraced<SdKiCadPad, &SdKiCadPad::mRemoveUnusedLayer> },
+      { "remove_unused_layers",     sdSeParseFlagBraced<SdKiCadPad, &SdKiCadPad::mRemoveUnusedLayer> },
+      { "keep_end_layers",          sdSeParseFlagBraced<SdKiCadPad, &SdKiCadPad::mKeepEndLayers> },
+      { "roundrect_rratio",         sdSeParse<SdKiCadPad,&SdKiCadPad::mRoundRectRatio> },
+      { "chamfer_ratio",            sdSeParse<SdKiCadPad,&SdKiCadPad::mChamferRatio> },
+      { "chamfer",                  sdSeParse<SdKiCadPad,&SdKiCadPad::mChamferList> },
+      { "net",                      sdSeParse<SdKiCadPad,&SdKiCadPad::mNet> },
+      { "uuid",                     sdSeParse<SdKiCadPad,&SdKiCadPad::mUuid> },
+      { "pinfunction",              sdSeParse<SdKiCadPad,&SdKiCadPad::mPinFunction> },
+      { "pintype",                  sdSeParse<SdKiCadPad,&SdKiCadPad::mPinType> },
+      { "die_length",               sdSeParse<SdKiCadPad,&SdKiCadPad::mDieLength> },
+      { "solder_mask_margin",       sdSeParse<SdKiCadPad,&SdKiCadPad::mSolderMaskMargin> },
+      { "solder_paste_margin",      sdSeParse<SdKiCadPad,&SdKiCadPad::mSolderPasteMargin> },
+      { "solder_paste_margin_ratio",sdSeParse<SdKiCadPad,&SdKiCadPad::mSolderPasteRatio> },
+      { "clearance",                sdSeParse<SdKiCadPad,&SdKiCadPad::mClearance> },
+      { "zone_connect",             sdSeParse<SdKiCadPad,&SdKiCadPad::mZoneConnection> },
+      { "thermal_width",            sdSeParse<SdKiCadPad,&SdKiCadPad::mThermalWidth> },
+      { "thermal_gap",              sdSeParse<SdKiCadPad,&SdKiCadPad::mThermalGap> }
+    };
+
+  };
+
+
+
 
 
 /*

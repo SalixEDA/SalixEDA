@@ -145,6 +145,22 @@ void sdSeParseFlag( SdScanerSe*, SdSeObject *obj )
   }
 
 
+//!
+//! \brief sdSeParseFlagBraced The same as sdSeParseFlag, but for flags written
+//!        as parenthesized tokens, e.g. (locked). Consumes the closing parenthesis.
+//!
+template <typename SdSeObject, auto Member>
+void sdSeParseFlagBraced( SdScanerSe *scaner, SdSeObject *obj )
+  {
+  using SdMemberType = decltype(obj->*Member);
+
+  static_assert(std::is_same_v<SdMemberType, bool&>, "Member must be a reference to bool" );
+
+  obj->*Member = true;
+  scaner->matchToken( ')' );
+  }
+
+
 
 
 //!

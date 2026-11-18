@@ -32,6 +32,10 @@ History
   30.08.2023 v15 Append transfer QByteArray with function jsonHex
   16.02.2026 v16 Append quint32 and quint64 transfer as jsonHexNN
   12.11.2026 v17 Append presents testing when QList reading
+  17.11.2026 v18 Append QHash read/write support
+                 Fix: jsonMapList in reader was const object
+  17.11.2026 v19 Append binary data transfer in base64 format with function jsonBase64
+                 Append conditional compilation for QPoint and QColor
 */
 #ifndef SVJSONIO_H
 #define SVJSONIO_H
@@ -40,11 +44,20 @@ History
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QCborValue>
-#include <QColor>
+#include <QHash>
 #include <QMap>
-#include <QPoint>
 
-#define SV_JSON_VERSION 17
+#if __has_include(<QPoint>)
+#include <QPoint>
+#define HAS_QPOINT
+#endif
+
+#if __has_include(<QColor>)
+#include <QColor>
+#define HAS_QCOLOR
+#endif
+
+#define SV_JSON_VERSION 19
 
 //!
 //! \brief The SvJsonWriter class Unificate json io class, through which json written
@@ -116,6 +129,7 @@ class SvJsonWriter
     void jsonHex64( const QString &key, quint64 v, quint64 ) { mObjectRef.insert( key, QString::number( v, 16 ) ); }
 
 
+#ifdef HAS_QCOLOR
     //!
     //! \brief jsonInt Transfer color value
     //! \param key     Key for value
@@ -123,6 +137,7 @@ class SvJsonWriter
     //!
     void jsonColor( const QString &key, QColor color ) { mObjectRef.insert( key, color.name() ); }
     void jsonColor( const QString &key, QColor color, QColor ) { mObjectRef.insert( key, color.name() ); }
+#endif
 
 
     //!
@@ -177,6 +192,18 @@ class SvJsonWriter
 
 
     //!
+    //! \brief jsonBase64 Transfer any binary data as base64 string
+    //! \param key     Key for value
+    //! \param ar      Binary data to transfer
+    //!
+    void jsonBase64( const QString &key, const QByteArray &ar )
+      {
+      mObjectRef.insert( key, QString::fromLatin1( ar.toBase64() ) );
+      }
+
+
+#ifdef HAS_QPOINT
+    //!
     //! \brief jsonPoint Transfer point value
     //! \param key       Key for value
     //! \param p         Point to transfer
@@ -187,6 +214,7 @@ class SvJsonWriter
       js.jsonInt("y", p.ry() );
       mObjectRef.insert( key, js.object() );
       }
+#endif
 
 
     //!
@@ -493,6 +521,101 @@ class SvJsonWriter
 
 
     //!
+    //! \brief jsonHashString Transfer hash of strings
+    //! \param key            Key for hash
+    //! \param hash           Hash to transfer
+    //!
+    void jsonHashString( const QString &key, const QHash<QString,QString> &hash )
+      {
+      QJsonObject obj;
+      for( auto i = hash.constBegin(); i != hash.constEnd(); i++ )
+        obj.insert( i.key(), i.value() );
+      mObjectRef.insert( key, obj );
+      }
+
+
+    //!
+    //! \brief jsonHashInt Transfer hash of int
+    //! \param key         Key for hash
+    //! \param hash        Hash to transfer
+    //!
+    void jsonHashInt( const QString &key, const QHash<QString,int> &hash )
+      {
+      QJsonObject obj;
+      for( auto i = hash.constBegin(); i != hash.constEnd(); i++ )
+        obj.insert( i.key(), i.value() );
+      mObjectRef.insert( key, obj );
+      }
+
+
+    //!
+    //! \brief jsonHash Template transfer hash of any values with QString as key
+    //!                 Value class must contains json method, which writes value
+    //!                 to json object
+    //! \param key      Key for hash
+    //! \param hash     Hash to transfer
+    //!
+    template<typename SvClass, typename SvJsonWriterImpl>
+    void jsonHash( SvJsonWriterImpl &sjs, const QString &key, const QHash<QString,SvClass> &hash )
+      {
+      QJsonObject obj;
+      for( auto i = hash.constBegin(); i != hash.constEnd(); i++ ) {
+        SvJsonWriterImpl js( sjs );
+        i.value().json( js );
+        obj.insert( i.key(), js.object() );
+        }
+      mObjectRef.insert( key, obj );
+      }
+
+
+
+    //!
+    //! \brief jsonHashList Template transfer hash of list of any values with QString
+    //!                     as key of hash. Value class must contains json method,
+    //!                     which do writing into SvJsonWriter object
+    //! \param key          Key for hash
+    //! \param hash         Hash of list of object to transfer
+    //!
+    template<typename SvClass, typename SvJsonWriterImpl>
+    void jsonHashList( SvJsonWriterImpl &sjs, const QString &key, const QHash<QString, QList<SvClass> > &hash )
+      {
+      QJsonObject obj;
+      for( auto i = hash.constBegin(); i != hash.constEnd(); i++ ) {
+        QJsonArray ar;
+        auto list = i.value();
+        for( auto const &item : list ) {
+          SvJsonWriterImpl js( sjs );
+          item.json( js );
+          ar.append( js.object() );
+          }
+        obj.insert( i.key(), ar );
+        }
+      mObjectRef.insert( key, obj );
+      }
+
+
+
+    //!
+    //! \brief jsonHashPtr Template transfer hash of any values with QString as key
+    //!                    Value class must contains json method, which builds
+    //!                    object from json
+    //! \param key         Key for hash
+    //! \param hash        Hash to transfer
+    //!
+    template<typename SvClass, typename SvJsonWriterImpl>
+    void jsonHashPtr( SvJsonWriterImpl &sjs, const QString &key, const QHash<QString,SvClass*> &hash )
+      {
+      QJsonObject obj;
+      for( auto i = hash.constBegin(); i != hash.constEnd(); i++ ) {
+        SvJsonWriterImpl js( sjs );
+        i.value()->json( js );
+        obj.insert( i.key(), js.object() );
+        }
+      mObjectRef.insert( key, obj );
+      }
+
+
+    //!
     //! \brief jsonObject Template transfer any value as json object
     //!                   Value class must contains json method, which returns
     //!                   json object for value object
@@ -643,6 +766,7 @@ class SvJsonReader
     void jsonHex64( const QString &key, quint64 &v ) const { v = mObject.value( key ).toString().toULongLong( nullptr, 16 ); }
     void jsonHex64( const QString &key, quint64 &v, quint64 def ) const { v = mObject.value( key ).toString(QString::number( def, 16 )).toLongLong( nullptr, 16 ); }
 
+#ifdef HAS_QCOLOR
     //!
     //! \brief jsonInt Transfer color value
     //! \param key     Key for value
@@ -651,6 +775,7 @@ class SvJsonReader
     //!
     void jsonColor( const QString &key, QColor &color ) const { color = QColor( mObject.value( key ).toString() ); }
     void jsonColor( const QString &key, QColor &color, QColor def ) const { color = QColor( mObject.value( key ).toString( def.name() ) ); }
+#endif
 
 
     //!
@@ -696,7 +821,19 @@ class SvJsonReader
       }
 
 
+    //!
+    //! \brief jsonBase64 Transfer any binary data as base64 string
+    //! \param key     Key for value
+    //! \param ar      Binary data to transfer
+    //!
+    void jsonBase64( const QString &key, QByteArray &ar ) const
+      {
+      ar = QByteArray::fromBase64( mObject.value( key ).toString().toLatin1() );
+      }
 
+
+
+#ifdef HAS_QPOINT
     //!
     //! \brief jsonPoint Transfer point value
     //! \param key       Key for value
@@ -707,6 +844,7 @@ class SvJsonReader
       js.jsonInt("x", p.rx() );
       js.jsonInt("y", p.ry() );
       }
+#endif
 
 
     //!
@@ -1016,7 +1154,7 @@ class SvJsonReader
     //! \param map         Map of list of object to transfer
     //!
     template<typename SvClass, typename SvJsonReaderImpl>
-    void jsonMapList( const SvJsonReaderImpl &sjs, const QString &key, const QMap<QString, QList<SvClass> > &map ) const
+    void jsonMapList( const SvJsonReaderImpl &sjs, const QString &key, QMap<QString, QList<SvClass> > &map ) const
       {
       map.clear();
       QJsonObject obj = mObject.value( key ).toObject();
@@ -1054,6 +1192,112 @@ class SvJsonReader
         SvClass *item = SvClass::buildFromJson( js );
         if( item )
           map.insert( i.key(), item );
+        }
+      }
+
+
+    //!
+    //! \brief jsonHashString Transfer hash of strings
+    //! \param key            Key for hash
+    //! \param hash           Hash to transfer
+    //!
+    void jsonHashString( const QString &key, QHash<QString,QString> &hash ) const
+      {
+      hash.clear();
+      QJsonObject obj = mObject.value( key ).toObject();
+      for( auto i = obj.constBegin(); i != obj.constEnd(); i++ ) {
+        QString str = i.value().toString();
+        hash.insert( i.key(), str );
+        }
+      }
+
+
+
+    //!
+    //! \brief jsonHashInt Transfer hash of int
+    //! \param key         Key for hash
+    //! \param hash        Hash to transfer
+    //!
+    void jsonHashInt( const QString &key, QHash<QString,int> &hash ) const
+      {
+      hash.clear();
+      QJsonObject obj = mObject.value( key ).toObject();
+      for( auto i = obj.constBegin(); i != obj.constEnd(); i++ ) {
+        int v = i.value().toInt();
+        hash.insert( i.key(), v );
+        }
+      }
+
+
+    //!
+    //! \brief jsonHash Template transfer hash of any values with QString as key
+    //!                 Value class must contains json method, which builds
+    //!                 object from json
+    //! \param key      Key for hash
+    //! \param hash     Hash to transfer
+    //!
+    template<typename SvClass, typename SvJsonReaderImpl>
+    void jsonHash( const SvJsonReaderImpl &sjs, const QString &key, QHash<QString,SvClass> &hash ) const
+      {
+      hash.clear();
+      QJsonObject obj = mObject.value( key ).toObject();
+      for( auto i = obj.constBegin(); i != obj.constEnd(); i++ ) {
+        SvClass item;
+        SvJsonReaderImpl js( i.value().toObject(), sjs );
+        item.json( js );
+        hash.insert( i.key(), item );
+        }
+      }
+
+
+
+
+    //!
+    //! \brief jsonHashList Template transfer hash of list of any values with QString
+    //!                     as key of hash. Value class must contains json method,
+    //!                     which do writing into SvJsonWriter object
+    //! \param key          Key for hash
+    //! \param hash         Hash of list of object to transfer
+    //!
+    template<typename SvClass, typename SvJsonReaderImpl>
+    void jsonHashList( const SvJsonReaderImpl &sjs, const QString &key, QHash<QString, QList<SvClass> > &hash ) const
+      {
+      hash.clear();
+      QJsonObject obj = mObject.value( key ).toObject();
+      for( auto i = obj.constBegin(); i != obj.constEnd(); i++ ) {
+        QJsonArray ar = i.value().toArray();
+        QList<SvClass> list;
+        list.reserve( ar.count() );
+        for( auto j = ar.constBegin(); j != ar.constEnd(); j++ ) {
+          SvClass item;
+          SvJsonReaderImpl js( j->toObject(), sjs );
+          item.json( js );
+          list.append( item );
+          }
+        hash.insert( i.key(), list );
+        }
+      }
+
+
+
+    //!
+    //! \brief jsonHashPtr Template transfer hash of any values with QString as key
+    //!                    Value class must contains json method, which builds
+    //!                    object from json
+    //! \param key         Key for hash
+    //! \param hash        Hash to transfer
+    //!
+    template<typename SvClass, typename SvJsonReaderImpl>
+    void jsonHashPtr( const SvJsonReaderImpl &sjs, const QString &key, QHash<QString,SvClass*> &hash ) const
+      {
+      qDeleteAll(hash);
+      hash.clear();
+      QJsonObject obj = mObject.value( key ).toObject();
+      for( auto i = obj.constBegin(); i != obj.constEnd(); i++ ) {
+        SvJsonReaderImpl js( i.value().toObject(), sjs );
+        SvClass *item = SvClass::buildFromJson( js );
+        if( item )
+          hash.insert( i.key(), item );
         }
       }
 

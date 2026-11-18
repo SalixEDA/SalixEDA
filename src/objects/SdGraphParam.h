@@ -31,7 +31,7 @@ class SdGraphParam : public SdGraph, public SdParamMap
     //! \param key           Key of the parameter
     //! \param val           Value to assign to the parameter
     //!
-    void               paramSet( const QString key, const QString val ) { SdParamMap::paramSet( key, val, nullptr ); }
+    void               paramSet( const QString &key, const QString &val ) { SdParamMap::paramSet( key, val, nullptr ); }
 
     using SdParamMap::paramSet;
 

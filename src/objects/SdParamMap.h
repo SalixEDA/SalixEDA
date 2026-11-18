@@ -34,14 +34,14 @@ class SdParamMap
     //! \param key           Key of the parameter
     //! \return              true if a parameter with the given key is present in the local table
     //!
-    virtual bool       paramContains( const QString key ) const { return mParamTable.contains(key); }
+    virtual bool       paramContains( const QString &key ) const { return mParamTable.contains( key ); }
 
     //!
     //! \brief paramGet      Get parameter value from the local table
     //! \param key           Key of the parameter
     //! \return              Parameter value, or an empty string if the key is not present
     //!
-    virtual QString    paramGet( const QString key ) const { return mParamTable.value(key); }
+    virtual QString    paramGet( const QString &key ) const { return mParamTable.value( key ); }
 
     //!
     //! \brief paramSet      Set parameter value in the local table
@@ -49,14 +49,14 @@ class SdParamMap
     //! \param val           Value to assign to the parameter
     //! \param undo          Undo object to record the change, or nullptr if undo is not required
     //!
-    virtual void       paramSet( const QString key, QString val, SdUndo *undo );
+    virtual void       paramSet( const QString &key, const QString &val, SdUndo *undo );
 
     //!
     //! \brief paramDelete   Delete parameter from the local table
     //! \param key           Key of the parameter
     //! \param undo          Undo object to record the change, or nullptr if undo is not required
     //!
-    virtual void       paramDelete( const QString key, SdUndo *undo );
+    virtual void       paramDelete( const QString &key, SdUndo *undo );
 
     //!
     //! \brief paramTable    Get the full local parameter table

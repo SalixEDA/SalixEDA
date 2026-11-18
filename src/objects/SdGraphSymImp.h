@@ -92,7 +92,14 @@ class SdGraphSymImp : public SdGraphSymPinsMap
 
     //Params with local param table
     //Setup full param table
-    void              paramTableSet( const SdStringMap map, SdUndo *undo, SdGraphPartImp *partImp );
+    void              paramTableSet( const SdStringMap &map, SdUndo *undo, SdGraphPartImp *partImp );
+
+    //!
+    //! \brief paramGet      Get parameter value from the local table
+    //! \param key           Key of the parameter
+    //! \return              Parameter value, or an empty string if the key is not present
+    //!
+    virtual QString   paramGet( const QString &key ) const override;
 
     //Get BOM item line
     QString           getBomItemLine() const;
@@ -103,6 +110,10 @@ class SdGraphSymImp : public SdGraphSymPinsMap
     QString           identPrefix() const;
     //Get full visual ident of part aka D4 or R45
     QString           ident() const;
+    //Get visual representation of logical section index. In D4.2 return "2"
+    QString           identLogSection() const;
+    //Get visual representation of part index. In D4.2 return "4"
+    QString           identLogPart() const;
     //Get ident text properties
     const SdPropText& identProp() const { return mIdent.mProp; }
     //Get idnet text position

@@ -135,6 +135,13 @@ void SdGraphPartPin::drawImp(SdContext *dc, const QString pinName, bool com)
 
 
 
+void SdGraphPartPin::setPartPadList(const SdPartPadList &padList)
+  {
+  mPadList = padList;
+  }
+
+
+
 
 //!
 //! \brief cloneFrom Overrided function. We copy object from source

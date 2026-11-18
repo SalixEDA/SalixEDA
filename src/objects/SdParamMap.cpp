@@ -27,7 +27,7 @@ Description
 //! \param val           Value to assign to the parameter
 //! \param undo          Undo object to record the change, or nullptr if undo is not required
 //!
-void SdParamMap::paramSet(const QString key, QString val, SdUndo *undo)
+void SdParamMap::paramSet(const QString &key, const QString &val, SdUndo *undo)
   {
   if( undo != nullptr )
     undo->stringMapItem( &mParamTable, key );
@@ -43,7 +43,7 @@ void SdParamMap::paramSet(const QString key, QString val, SdUndo *undo)
 //! \param key           Key of the parameter
 //! \param undo          Undo object to record the change, or nullptr if undo is not required
 //!
-void SdParamMap::paramDelete(const QString key, SdUndo *undo)
+void SdParamMap::paramDelete(const QString &key, SdUndo *undo)
   {
   if( undo != nullptr )
     undo->stringMapItem( &mParamTable, key );
