@@ -20,6 +20,29 @@ Description
 #include <QDebug>
 #include <algorithm>
 
+
+
+//!
+//! \brief paramDeleteFromChildren Clear keys in all local tables of all children
+//! \param keys                    Set of keys
+//! \param undo                    Undo system
+//!
+void SdContainer::paramDeleteFromChildren( const QSet<QString> &keys, SdUndo *undo )
+  {
+  for( SdObject *obj : std::as_const(mChildList) ) {
+    if( obj == nullptr || obj->isDeleted() )
+      continue;
+    SdParamMap *map = dynamic_cast<SdParamMap*>( obj );
+    if( map != nullptr )
+      map->paramDelete( keys, undo );
+    }
+  }
+
+
+
+
+
+
 SdContainer::SdContainer()
   {
 
@@ -32,8 +55,6 @@ SdContainer::~SdContainer()
   {
   clearChildList();
   }
-
-
 
 
 

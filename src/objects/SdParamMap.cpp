@@ -27,6 +27,8 @@ Description
 //!
 void SdParamMap::paramSet(const QString &key, const QString &val, SdUndo *undo)
   {
+  paramDeleteFromChildren( {key}, undo );
+
   QString inherited;
   const bool sameInherited = paramGetInherited( key, inherited ) && inherited == val;
 
@@ -58,12 +60,36 @@ void SdParamMap::paramSet(const QString &key, const QString &val, SdUndo *undo)
 //!
 void SdParamMap::paramDelete(const QString &key, SdUndo *undo)
   {
-  auto it = mParamTable.constFind( key );
-  if( it == mParamTable.constEnd() )
-    return;
-  if( undo != nullptr )
-    undo->stringMapItem( &mParamTable, key );
-  mParamTable.erase( it );
+  const QSet<QString> keys( {key} );
+  paramDelete( keys, undo );
+  }
+
+
+
+
+//!
+//! \brief paramDelete Delete parameter's set from the local table
+//! \param keys        Set of parameters
+//! \param undo        Undo system
+//!
+void SdParamMap::paramDelete(const QSet<QString> &keys, SdUndo *undo)
+  {
+  paramDeleteFromChildren( keys, undo );
+
+  bool isComplexUndo = keys.count() > 4;
+  if( isComplexUndo ) {
+    if( undo != nullptr )
+      undo->prop( &mParamTable ).post( [this]() { setDirtyFlagForParamMap(); } );
+    }
+
+  for( const QString &key : keys ) {
+    auto it = mParamTable.constFind( key );
+    if( it == mParamTable.constEnd() )
+      continue;
+    if( !isComplexUndo && undo != nullptr )
+      undo->stringMapItem( &mParamTable, key );
+    mParamTable.erase( it );
+    }
   }
 
 
@@ -76,6 +102,10 @@ void SdParamMap::paramDelete(const QString &key, SdUndo *undo)
 //!
 void SdParamMap::paramTableSet(const SdStringMap &map, SdUndo *undo)
   {
+  const QList<QString> keyList( map.keys() );
+  const QSet<QString> keys( keyList.constBegin(), keyList.constEnd() );
+  paramDeleteFromChildren( keys, undo );
+
   const SdStringMap clean = paramCleanInherited( map );
   if( undo != nullptr )
     undo->prop( &mParamTable ).post( [this]() { setDirtyFlagForParamMap(); } );

@@ -35,12 +35,21 @@ class SdContainer : public SdObject, public SdParamMap
   {
   protected:
     SdObjectPtrList  mChildList;  //!< List of child objects
+
+
+    //!
+    //! \brief paramDeleteFromChildren Clear keys in all local tables of all children
+    //! \param keys                    Set of keys
+    //! \param undo                    Undo system
+    //!
+    virtual void paramDeleteFromChildren( const QSet<QString> &keys, SdUndo *undo ) override;
   public:
     SdContainer();
     ~SdContainer() override;
 
     //Information
     virtual bool isContainer() const override { return true; }
+
 
     virtual void insertChild( SdObject *child, SdUndo *undo );
     virtual void undoInsertChild( SdObject *child );

@@ -92,6 +92,15 @@ class SdParamMap
       return result;
       }
 
+
+    //!
+    //! \brief paramDeleteFromChildren Clear keys in all local tables of all children
+    //! \param keys                    Set of keys
+    //! \param undo                    Undo system
+    //!
+    virtual void paramDeleteFromChildren( const QSet<QString> &keys, SdUndo *undo )
+      { Q_UNUSED(keys); Q_UNUSED(undo); }
+
   public:
     //!
     //! \brief paramGet Read parameter with respect to variables and inheritance
@@ -134,6 +143,13 @@ class SdParamMap
     //! \brief paramDelete Delete parameter from the local table
     //!
     void               paramDelete( const QString &key, SdUndo *undo );
+
+    //!
+    //! \brief paramDelete Delete parameter's set from the local table
+    //! \param keys        Set of parameters
+    //! \param undo        Undo system
+    //!
+    void               paramDelete( const QSet<QString> &keys, SdUndo *undo );
 
     //!
     //! \brief paramTableGet Get the full local parameter table
