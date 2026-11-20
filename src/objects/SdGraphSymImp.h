@@ -92,9 +92,6 @@ class SdGraphSymImp : public SdGraphSymPinsMap
     //Pin net name
     virtual QString   pinNetName( const QString pinName ) const override;
 
-    //Params with local param table
-    //Setup full param table
-    void              paramTableSet( const SdStringMap &map, SdUndo *undo, SdGraphPartImp *partImp );
 
     //Get BOM item line
     QString           getBomItemLine() const;
@@ -164,6 +161,12 @@ class SdGraphSymImp : public SdGraphSymPinsMap
     void              linkAutoPart( SdUndo *undo );
     //TODO D017 Accum auto net
     //void          autoNet( DNetListTable &table );         //Накопить цепи в текстовый список цепей
+
+    //Parameters
+    //Update common parameters of all parts of the component
+    virtual void      commonParamTableSet( const SdStringMap &map, SdParamMap *initiator, SdUndo *undo, bool isRoot ) override;
+    //Delete common keys from all parts of the component
+    virtual void      commonParamDelete( const QStringList &keys, SdParamMap *initiator, SdUndo *undo, bool isRoot ) override;
 
     // SdObject interface
   public:

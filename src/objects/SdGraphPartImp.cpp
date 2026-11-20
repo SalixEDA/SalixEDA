@@ -204,6 +204,9 @@ void SdGraphPartImp::setLinkSection(int section, SdGraphSymImp *symImp)
 
 
 
+
+
+
 //Check if all section removed, then autodeleted
 void SdGraphPartImp::autoDelete(SdUndo *undo)
   {
@@ -346,6 +349,67 @@ void SdGraphPartImp::setIdentIndex(int index)
 
 
 
+//!
+//! \brief commonParamTableSet Update common parameters of all parts of the component
+//!
+void SdGraphPartImp::commonParamTableSet( const SdStringMap &map, SdParamMap *initiator, SdUndo *undo, bool isRoot )
+  {
+  SdStringMap common;
+  if( isRoot ) {
+    //Changes initiated by this part are common for all sections
+    //Keep only parameters which are common to the distributed component
+    if( mComponent == nullptr )
+      return;
+    for( auto iter = map.cbegin(); iter != map.cend(); ++iter )
+      if( mComponent->paramTableGet().contains( iter.key() ) )
+        common.insert( iter.key(), iter.value() );
+    }
+  else common = map;
+
+  if( !common.isEmpty() ) {
+    //Apply common changes to own table
+    SdParamMap::commonParamTableSet( common, initiator, undo, isRoot );
+    //Pass common changes to all sections
+    for( SdPartImpSection &s : mSections )
+      if( s.mSymImp != nullptr )
+        s.mSymImp->commonParamTableSet( map, initiator, undo, false );
+    }
+  }
+
+
+
+//!
+//! \brief commonParamDelete Delete common keys from all parts of the component
+//!
+void SdGraphPartImp::commonParamDelete(const QStringList &keys, SdParamMap *initiator, SdUndo *undo, bool isRoot )
+  {
+  QStringList common;
+  if( isRoot ) {
+    //Deletions initiated by this part are common for all sections
+    //Keep only common keys
+    if( mComponent == nullptr )
+      return;
+    for( const QString &key : keys )
+      if( mComponent->paramTableGet().contains( key ) )
+        common.append( key );
+    }
+  else common = keys;
+
+  if( !common.isEmpty() ) {
+    //Delete common keys from own table
+    SdParamMap::commonParamDelete( keys, initiator, undo, isRoot );
+    //Pass common deletions to all sections
+    for( SdPartImpSection &s : mSections )
+      if( s.mSymImp != nullptr )
+        s.mSymImp->commonParamDelete( common, initiator, undo, false );
+    }
+  }
+
+
+
+
+
+
 
 //!
 //! \brief paramHierarchyProvider Enumerate parameter providers (excluding this)
@@ -379,33 +443,6 @@ bool SdGraphPartImp::paramHierarchyProvider( std::function<bool(const SdParamMap
 
 
 
-//Setup full param table
-void SdGraphPartImp::paramTableSet(const SdStringMap &map, SdUndo *undo)
-  {
-  paramTableSet( map, undo, nullptr );
-  }
-
-
-
-
-//Setup full param table
-void SdGraphPartImp::paramTableSet(const SdStringMap &map, SdUndo *undo, SdGraphSymImp *symImp)
-  {
-  const SdStringMap clean = paramCleanInherited( map );
-
-  //If there undo then save previous param table
-  if( undo != nullptr )
-    undo->prop( &mParamTable ).post( [this]() { setDirtyFlagForParamMap(); } );
-
-  //Setup new table
-  mParamTable = clean;
-  setDirtyFlagForParamMap();
-
-  //Replace for all sections except calling section, because it already changed
-  for( int i = 0; i < mSections.count(); i++ )
-    if( mSections.at(i).mSymImp && mSections.at(i).mSymImp != symImp )
-      mSections.at(i).mSymImp->paramTableSet( clean, undo, this );
-  }
 
 
 
@@ -422,7 +459,7 @@ QString SdGraphPartImp::getBomItemLine() const
     return bom;
 
   //For each param key test if it present in bom line
-  for( auto iter = mParamTable.cbegin(); iter != mParamTable.cend(); iter++ ) {
+  for( auto iter = paramTableGet().cbegin(); iter != paramTableGet().cend(); iter++ ) {
     QString field = QString("<%1>").arg( iter.key() );
     if( bom.contains( field ) ) {
       QString val;
@@ -445,7 +482,7 @@ QJsonObject SdGraphPartImp::paramTableObject() const
   QJsonObject obj;
 
   //Fill object with all parameters
-  for( auto iter = mParamTable.cbegin(); iter != mParamTable.cend(); iter++ ) {
+  for( auto iter = paramTableGet().cbegin(); iter != paramTableGet().cend(); iter++ ) {
     obj.insert( iter.key(), iter.value() );
     }
 
@@ -524,7 +561,7 @@ void SdGraphPartImp::drawRatNet(SdContext *cdx, SdPlateNetList &netList)
 //Check if there free section slot
 bool SdGraphPartImp::isSectionFree(int *section, SdPItemPart *part, SdPItemVariant *comp, const SdStringMap &param, SdPItemSymbol *sym)
   {
-  if( mPart != part || mComponent != comp || mParamTable != param )
+  if( mPart != part || mComponent != comp || paramTableGet() != param )
     return false;
   for( int index = 0; index < mSections.count(); index++ )
     if( mSections[index].isFree(sym) ) {

@@ -147,7 +147,6 @@ class SdGraphPartImp : public SdGraphTraced, public SdParamMap
     SdPoint           getOrigin() const { return mOrigin; }
 
 
-
     //Service
     //Pin link-unlink
     bool              partPinLink(const QString pinNumber, SdGraphSymPinsMap *imp, const QString pinName, bool link );
@@ -175,9 +174,10 @@ class SdGraphPartImp : public SdGraphTraced, public SdParamMap
     void              setIdentIndex( int index );
 
     //Parameters
-    //Setup full param table
-    void              paramTableSet( const SdStringMap &map, SdUndo *undo );
-    void              paramTableSet( const SdStringMap &map, SdUndo *undo, SdGraphSymImp *symImp );
+    //Update common parameters of all parts of the component
+    virtual void      commonParamTableSet( const SdStringMap &map, SdParamMap *initiator, SdUndo *undo, bool isRoot ) override;
+    //Delete common keys from all parts of the component
+    virtual void      commonParamDelete( const QStringList &keys, SdParamMap *initiator, SdUndo *undo, bool isRoot ) override;
 
     //!
     //! \brief setDirtyFlagForParamMap Mark the owner state as modified after parameter changes

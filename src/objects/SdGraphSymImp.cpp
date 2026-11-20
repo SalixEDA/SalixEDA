@@ -77,6 +77,9 @@ SdGraphSymImp::SdGraphSymImp(SdPItemVariant *comp, SdPItemSymbol *sym, SdPItemPa
     }
   }
 
+
+
+
 QTransform SdGraphSymImp::matrix() const
   {
   SdConverterImplement imp( mOrigin, mSymbol->getOrigin(), mProp.mAngle, mProp.mMirror.asBool() );
@@ -121,22 +124,6 @@ QString SdGraphSymImp::pinNetName(const QString pinName) const
 
 
 
-//Setup full param table
-void SdGraphSymImp::paramTableSet(const SdStringMap &map, SdUndo *undo, SdGraphPartImp *partImp)
-  {
-  const SdStringMap clean = paramCleanInherited( map );
-
-  //If there undo then save previous param table
-  if( undo != nullptr )
-    undo->prop( &mParamTable );
-
-  //Setup new table
-  mParamTable = clean;
-
-  //If called not from partImp and mPartImp present then replace table in mPartImp
-  if( partImp == nullptr && mPartImp )
-    mPartImp->paramTableSet( clean, undo, this );
-  }
 
 
 
@@ -185,6 +172,52 @@ bool SdGraphSymImp::paramHierarchyProvider( std::function<bool(const SdParamMap 
 
 
 
+
+//!
+//! \brief commonParamTableSet Update common parameters of all parts of the component
+//!
+void SdGraphSymImp::commonParamTableSet( const SdStringMap &map, SdParamMap *initiator, SdUndo *undo, bool isRoot )
+  {
+  if( isRoot ) {
+    //Keep only parameters which are common to the distributed component
+    if( mPartImp == nullptr || mComponent == nullptr )
+      return;
+    SdStringMap common;
+    for( auto iter = map.cbegin(); iter != map.cend(); ++iter )
+      if( mComponent->paramTableGet().contains( iter.key() ) )
+        common.insert( iter.key(), iter.value() );
+    if( !common.isEmpty() )
+      //Pass common changes to the partImp
+      mPartImp->commonParamTableSet( common, initiator, undo, false );
+    }
+  else if( initiator != this )
+    //Apply common changes to own table
+    SdParamMap::commonParamTableSet( map, initiator, undo, false );
+  }
+
+
+
+//!
+//! \brief commonParamDelete Delete common keys from all parts of the component
+//!
+void SdGraphSymImp::commonParamDelete(const QStringList &keys, SdParamMap *initiator, SdUndo *undo, bool isRoot )
+  {
+  if( isRoot ) {
+    //Keep only common keys
+    if( mPartImp == nullptr || mComponent == nullptr )
+      return;
+    QStringList common;
+    for( const QString &key : keys )
+      if( mComponent->paramTableGet().contains( key ) )
+        common.append( key );
+    if( !common.isEmpty() )
+      //Pass common deletions to the partImp
+      mPartImp->commonParamDelete( common, initiator, undo, false );
+    }
+  else if( initiator != this )
+    //Delete common keys from own table
+    SdParamMap::commonParamDelete( keys, initiator, undo, false );
+  }
 
 
 
@@ -289,7 +322,7 @@ QString SdGraphSymImp::getBomItemLine() const
     return bom;
 
   //For each param key test if it present in bom line
-  for( auto iter = mParamTable.cbegin(); iter != mParamTable.cend(); iter++ ) {
+  for( auto iter = paramTableGet().cbegin(); iter != paramTableGet().cend(); iter++ ) {
     QString field = QString("<%1>").arg( iter.key() );
     if( bom.contains( field ) )
       bom.replace( field, iter.value() );
@@ -305,7 +338,7 @@ QString SdGraphSymImp::getBomItemLine() const
 QString SdGraphSymImp::identPrefix() const
   {
   QString val;
-  return paramGetLocal( stdParamPrefix, val ) ? val : QString();
+  return paramGet( stdParamPrefix, val ) ? val : QString();
   }
 
 
@@ -1045,7 +1078,7 @@ bool SdGraphSymImp::upgradeProjectItem(SdUndo *undo, QWidget *parent)
       //Replace params which has no variants
       //B065 When upgrading component don't changed ident (and perhaps - value)
       SdStringMap newMap;
-      for( auto iter = mParamTable.cbegin(); iter != mParamTable.cend(); iter++ ) {
+      for( auto iter = paramTableGet().cbegin(); iter != paramTableGet().cend(); iter++ ) {
         QString componentValue;
         const bool componentHasParam = mComponent->paramGet( iter.key(), componentValue );
         if( mComponent->isFieldPresent( iter.key() ) || !componentHasParam )
@@ -1073,7 +1106,7 @@ bool SdGraphSymImp::upgradeProjectItem(SdUndo *undo, QWidget *parent)
         }
 
       //Setup new param table
-      paramTableSet( newMap, undo, nullptr );
+      paramTableSet( newMap, undo );
 
       return true;
       }

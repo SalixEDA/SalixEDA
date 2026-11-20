@@ -42,7 +42,7 @@ class SdContainer : public SdObject, public SdParamMap
     //! \param keys                    Set of keys
     //! \param undo                    Undo system
     //!
-    virtual void paramDeleteFromChildren( const QSet<QString> &keys, SdUndo *undo ) override;
+    virtual void paramDeleteFromChildren( const QStringList &keys, SdUndo *undo ) override;
   public:
     SdContainer();
     ~SdContainer() override;

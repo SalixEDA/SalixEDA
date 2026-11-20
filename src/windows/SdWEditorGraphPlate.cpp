@@ -290,7 +290,7 @@ void SdWEditorGraphPlate::cmEditProperties()
         mSelect->getFragment()->forEach( dctPartImp, [&editor,undo] (SdObject *obj) -> bool {
           SdPtr<SdGraphPartImp> imp(obj);
           if( imp.isValid() )
-            imp->paramTableSet( editor.paramTable(), undo, nullptr );
+            imp->paramTableSet( editor.paramTable(), undo );
           return true;
           });
         dirtyProject();

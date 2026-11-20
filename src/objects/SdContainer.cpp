@@ -27,7 +27,7 @@ Description
 //! \param keys                    Set of keys
 //! \param undo                    Undo system
 //!
-void SdContainer::paramDeleteFromChildren( const QSet<QString> &keys, SdUndo *undo )
+void SdContainer::paramDeleteFromChildren(const QStringList &keys, SdUndo *undo )
   {
   for( SdObject *obj : std::as_const(mChildList) ) {
     if( obj == nullptr || obj->isDeleted() )

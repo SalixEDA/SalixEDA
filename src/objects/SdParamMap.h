@@ -20,6 +20,13 @@ Description
   parameter chain. Derived classes expose their inheritance sources by
   overriding paramHierarchyProvider().
 
+  For a distributed component (SdGraphPartImp and its sections SdGraphSymImp)
+  every part keeps its own copy of common parameters and personal parameters
+  in its local table mParamTable. Changes to common parameters are propagated
+  to all parts of the component by virtual commonParamTableSet() and
+  commonParamDelete() functions, which are called from paramSet(),
+  paramTableSet() and paramDelete() with isRoot=true.
+
 */
 #ifndef SDPARAMMAP_H
 #define SDPARAMMAP_H
@@ -39,7 +46,7 @@ class SdParamMap
     //!
     //! \brief paramGetLocal Read parameter from the own local table only
     //!
-    bool paramGetLocal( const QString &key, QString &val ) const
+    bool              paramGetLocal( const QString &key, QString &val ) const
       {
       auto it = mParamTable.constFind( key );
       if( it == mParamTable.constEnd() )
@@ -48,12 +55,14 @@ class SdParamMap
       return true;
       }
 
+
     //!
     //! \brief paramGetVariable Return computed (not stored) parameter
     //! \return                 true if the key is a computed parameter of this object
     //!
-    virtual bool paramGetVariable( const QString &key, QString &val ) const
+    virtual bool       paramGetVariable( const QString &key, QString &val ) const
       { Q_UNUSED(key) Q_UNUSED(val) return false; }
+
 
     //!
     //! \brief paramHierarchyProvider Enumerate parameter providers (excluding this)
@@ -62,25 +71,27 @@ class SdParamMap
     //!                               the walk and makes this function return true.
     //! \return                       true if fun() returned true for some provider
     //!
-    virtual bool paramHierarchyProvider( std::function<bool(const SdParamMap *map)> fun ) const
+    virtual bool       paramHierarchyProvider( std::function<bool(const SdParamMap *map)> fun ) const
       { Q_UNUSED(fun) return false; }
+
 
     //!
     //! \brief paramGetInherited Look for parameter in sources other than this object
     //! \return                  true if the key is found
     //!
-    bool paramGetInherited( const QString &key, QString &val ) const
+    bool               paramGetInherited( const QString &key, QString &val ) const
       {
       return paramHierarchyProvider( [key,&val]( const SdParamMap *map ) -> bool {
         return map->paramGetLocal( key, val ) || map->paramGetVariable( key, val );
         } );
       }
 
+
     //!
     //! \brief paramCleanInherited Remove from map the pairs which exactly repeat
     //!                            an inherited parameter
     //!
-    SdStringMap paramCleanInherited( const SdStringMap &map ) const
+    SdStringMap        paramCleanInherited( const SdStringMap &map ) const
       {
       SdStringMap result;
       for( auto i = map.cbegin(); i != map.cend(); ++i ) {
@@ -98,10 +109,52 @@ class SdParamMap
     //! \param keys                    Set of keys
     //! \param undo                    Undo system
     //!
-    virtual void paramDeleteFromChildren( const QSet<QString> &keys, SdUndo *undo )
+    virtual void       paramDeleteFromChildren( const QStringList &keys, SdUndo *undo )
       { Q_UNUSED(keys); Q_UNUSED(undo); }
 
+
+    //!
+    //! \brief paramSetLocal Set parameter value in the own local table
+    //!                      Values equal to inherited ones are not stored
+    //! \param key           Parameter key
+    //! \param val           Parameter value
+    //! \param undo          Undo system
+    //!
+    void               paramSetLocal( const QString &key, const QString &val, SdUndo *undo );
+
+
+    //!
+    //! \brief paramDeleteLocal Delete parameter's set from the own local table
+    //! \param keys                    Set of keys
+    //! \param undo                    Undo system
+    //!
+    void               paramDeleteLocal( const QStringList &keys, SdUndo *undo );
+
+
+    //!
+    //! \brief commonParamTableSet Update common parameters of all parts of the distributed
+    //!                             component. Default implementation does nothing.
+    //! \param map                     Common parameters to apply
+    //! \param initiator               Part which initiated the change
+    //! \param undo                    Undo system
+    //! \param isRoot                  true when the change is initiated on this object,
+    //!                                false when received from another part
+    //!
+    virtual void       commonParamTableSet( const SdStringMap &map, SdParamMap *initiator, SdUndo *undo, bool isRoot );
+
+
+    //!
+    //! \brief commonParamDelete Delete common keys from all parts of the distributed
+    //!                          component. Default implementation does nothing.
+    //! \param keys                    Keys of common parameters
+    //! \param initiator               Part which initiated the deletion
+    //! \param undo                    Undo system
+    //! \param isRoot                  true when the deletion is initiated on this object,
+    //!                                false when received from another part
+    //!
+    virtual void       commonParamDelete( const QStringList &keys, SdParamMap *initiator, SdUndo *undo, bool isRoot );
   public:
+
     //!
     //! \brief paramGet Read parameter with respect to variables and inheritance
     //! \param key      Key of the parameter
@@ -114,6 +167,7 @@ class SdParamMap
           || paramGetVariable( key, val )
           || paramGetInherited( key, val );
       }
+
 
     //!
     //! \brief paramTableGetInherited Collect inherited parameters from the hierarchy
@@ -133,39 +187,46 @@ class SdParamMap
       return result;
       }
 
+
     //!
     //! \brief paramSet Set parameter value in the local table
     //!                 Values equal to inherited ones are not stored
     //!
     void               paramSet( const QString &key, const QString &val, SdUndo *undo );
 
+
     //!
     //! \brief paramDelete Delete parameter from the local table
     //!
     void               paramDelete( const QString &key, SdUndo *undo );
+
 
     //!
     //! \brief paramDelete Delete parameter's set from the local table
     //! \param keys        Set of parameters
     //! \param undo        Undo system
     //!
-    void               paramDelete( const QSet<QString> &keys, SdUndo *undo );
+    void               paramDelete( const QStringList &keys, SdUndo *undo );
+
 
     //!
     //! \brief paramTableGet Get the full local parameter table
     //!
     const SdStringMap &paramTableGet() const { return mParamTable; }
 
+
     //!
     //! \brief paramTable Compatibility wrapper over paramTableGet()
     //!
     const SdStringMap &paramTable() const { return paramTableGet(); }
+
 
     //!
     //! \brief paramTableSet Replace the full local parameter table
     //!                      Values equal to inherited ones are not stored
     //!
     void               paramTableSet( const SdStringMap &map, SdUndo *undo );
+
 
     //!
     //! \brief clearInherited Remove from the local table all parameters which
@@ -174,10 +235,12 @@ class SdParamMap
     //!
     void               clearInherited( SdUndo *undo );
 
+
     //!
     //! \brief setDirtyFlagForParamMap Mark the owner state as modified after parameter changes
     //!
     virtual void       setDirtyFlagForParamMap() = 0;
+
 
     //!
     //! \brief invalidParamNames Names of system parameters which must not be edited
