@@ -130,12 +130,24 @@ QString SdGraphSymImp::pinNetName(const QString pinName) const
 
 
 
+//!
+//! \brief paramGetVariable Computed parameters
+//! \param key              Key of parameter
+//! \param val              Result value of parameter
+//! \return                 true if parameter found
+//!
 bool SdGraphSymImp::paramGetVariable( const QString &key, QString &val ) const
   {
-  if( key == "REF" ) { val = ident(); return true; }
-  if( key == "REF_ID" ) { val = identPrefix(); return true; }
-  if( key == "LOG_SECTION" ) { val = identLogSection(); return true; }
-  if( key == "LOG_PART" ) { val = identLogPart(); return true; }
+  if( !key.isEmpty() && key.at(0) == QChar('{') ) {
+    if( key == "{REF}" )         { val = ident(); return true; }
+    if( key == "{REF_ID}" )      { val = identPrefix(); return true; }
+    if( key == "{LOG_SECTION}" ) { val = identLogSection(); return true; }
+    if( key == "{LOG_PART}" )    { val = identLogPart(); return true; }
+    if( key == "{VALUE}" )       { val = value(); return true; }
+    if( key == "{SYM_NAME}" )    { val = mSymbol == nullptr ? QString{} : mSymbol->getTitle(); return true; }
+    if( key == "{PART_NAME}" )   { val = mPart == nullptr ? QString{} : mPart->getTitle(); return true; }
+    if( key == "{COMP_NAME}" )   { val = mComponent == nullptr ? QString{} : mComponent->getTitle(); return true; }
+    }
   return false;
   }
 

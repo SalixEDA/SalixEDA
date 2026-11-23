@@ -221,7 +221,12 @@ class SdGraphSymImp : public SdGraphSymPinsMap
 
 
   protected:
-    //Computed parameters of this symbol implementation
+    //!
+    //! \brief paramGetVariable Computed parameters
+    //! \param key              Key of parameter
+    //! \param val              Result value of parameter
+    //! \return                 true if parameter found
+    //!
     virtual bool      paramGetVariable( const QString &key, QString &val ) const override;
 
 

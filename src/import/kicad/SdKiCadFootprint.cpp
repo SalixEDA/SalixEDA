@@ -66,8 +66,22 @@ void SdKiCadFootprint::fp_text(SdScanerSe *scaner)
     mPart->valueGet()->updateValue( org, SdRect{}, &prop );
     }
   else {
+    QString val;
+    if( fpText.mText.startsWith("${" ) ) {
+      //Convert KiCad variables to SalixEDA variables
+      static QMap<QString,QString> varMap;
+      if( varMap.isEmpty() ) {
+        //Fill variables map with explicit correspondences between
+        //KiCad variable names and SalixEDA variable names
+        varMap.insert( "${VALUE}", "{VALUE}" );
+        varMap.insert( "${REFERENCE}", "{REF}" );
+        varMap.insert( "${PROJECTNAME}", "{PROJECT_NAME}" );
+        }
+      val = varMap.value( fpText.mText, fpText.mText );
+      }
+    else val = fpText.mText;
     //Insert simple text
-    mPart->insertChild( new SdGraphText( org, fpText.mText, SdRect(), prop ), nullptr );
+    mPart->insertChild( new SdGraphText( org, val, SdRect(), prop ), nullptr );
     }
   }
 

@@ -81,6 +81,15 @@ class SdPItemSheet : public SdProjectItem
     //!
     virtual void           postInsertObjects( SdPoint offset, SdSelector *dest ) override;
 
+  protected:
+    //!
+    //! \brief paramGetVariable Computed parameters
+    //! \param key              Key of parameter
+    //! \param val              Result value of parameter
+    //! \return                 true if parameter found
+    //!
+    virtual bool           paramGetVariable( const QString &key, QString &val ) const override;
+
     friend class SdPasCadImport;
 
   };

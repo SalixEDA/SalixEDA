@@ -882,3 +882,22 @@ void SdPItemPlate::pcbContourGet(SdPointList &pointList) const
 
 
 
+
+
+
+
+//!
+//! \brief paramGetVariable Computed parameters
+//! \param key              Key of parameter
+//! \param val              Result value of parameter
+//! \return                 true if parameter found
+//!
+bool SdPItemPlate::paramGetVariable(const QString &key, QString &val) const
+  {
+  Q_UNUSED(key);
+  Q_UNUSED(val);
+  return false;
+  }
+
+
+

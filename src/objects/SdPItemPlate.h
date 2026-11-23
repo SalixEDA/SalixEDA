@@ -243,6 +243,15 @@ class SdPItemPlate : public SdProjectItem
     //! \param pointList     PCB contour
     //!
     void pcbContourGet( SdPointList &pointList ) const;
+
+  protected:
+    //!
+    //! \brief paramGetVariable Computed parameters
+    //! \param key              Key of parameter
+    //! \param val              Result value of parameter
+    //! \return                 true if parameter found
+    //!
+    virtual bool            paramGetVariable( const QString &key, QString &val ) const override;
   };
 
 #endif // SDPITEMPLATE_H

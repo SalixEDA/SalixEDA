@@ -264,6 +264,14 @@ class SdGraphPartImp : public SdGraphTraced, public SdParamMap
   protected:
 
     //!
+    //! \brief paramGetVariable Computed parameters
+    //! \param key              Key of parameter
+    //! \param val              Result value of parameter
+    //! \return                 true if parameter found
+    //!
+    virtual bool         paramGetVariable( const QString &key, QString &val ) const override;
+
+    //!
     //! \brief paramHierarchyProvider Enumerate parameter providers (excluding this)
     //!                               in descending priority order.
     //! \param fun                    Called for each provider. Returning true stops

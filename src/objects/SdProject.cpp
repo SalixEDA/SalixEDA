@@ -22,9 +22,9 @@ Description
 #include "SdPItemPart.h"
 #include "Sd3dGraphModel.h"
 #include "SdGraphNet.h"
-#include "SdEnvir.h"
 #include "SdCopyMapProject.h"
 #include "library/SdLibraryStorage.h"
+#include "SvLib/SvTime2x.h"
 
 #include <QJsonArray>
 #include <QFile>
@@ -717,4 +717,23 @@ bool SdProject::isNetNameUsed(const QString netName)
     return unused;
     });
   return !unused;
+  }
+
+
+
+
+//!
+//! \brief paramGetVariable Computed parameters
+//! \param key              Key of parameter
+//! \param val              Result value of parameter
+//! \return                 true if parameter found
+//!
+bool SdProject::paramGetVariable(const QString &key, QString &val) const
+  {
+  if( !key.isEmpty() && key.at(0) == QChar('{') ) {
+    if( key == "{PROJECT_NAME}" ) { val = getTitle(); return true; }
+    if( key == "{PROJECT_TIME}" ) { val = SvTime2x::toLocalString( getTime() ); return true; }
+    if( key == "{CURRENT_TIME}" ) { val = SvTime2x::toLocalString( SvTime2x::current() ); return true; }
+    }
+  return false;
   }

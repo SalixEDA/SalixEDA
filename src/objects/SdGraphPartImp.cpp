@@ -411,38 +411,6 @@ void SdGraphPartImp::commonParamDelete(const QStringList &keys, SdParamMap *init
 
 
 
-//!
-//! \brief paramHierarchyProvider Enumerate parameter providers (excluding this)
-//!                               in descending priority order.
-//! \param fun                    Called for each provider. Returning true stops
-//!                               the walk and makes this function return true.
-//! \return                       true if fun() returned true for some provider
-//!
-bool SdGraphPartImp::paramHierarchyProvider( std::function<bool(const SdParamMap *map)> fun ) const
-  {
-  //If there section then use it as parameter source
-  if( mSections.count() && mSections.at(0).mSymImp && fun( mSections.at(0).mSymImp ) )
-    return true;
-  if( mPart != nullptr && fun( mPart ) )
-    return true;
-  if( mComponent != nullptr && fun( mComponent ) )
-    return true;
-  auto *plate = getPlate();
-  if( plate != nullptr ) {
-    if( fun(plate) )
-      return true;
-    auto *prj = plate->getProject();
-    if( prj != nullptr && fun(prj) )
-      return true;
-    }
-  return false;
-  }
-
-
-
-
-
-
 
 
 
@@ -1104,7 +1072,62 @@ void SdGraphPartImp::accumHoles(Sd3drModel &model, Sd3drFaceList &faceList, SdPv
 
 
 
+//!
+//! \brief paramGetVariable Computed parameters
+//! \param key              Key of parameter
+//! \param val              Result value of parameter
+//! \return                 true if parameter found
+//!
+bool SdGraphPartImp::paramGetVariable(const QString &key, QString &val) const
+  {
+  if( !key.isEmpty() && key.at(0) == QChar('{') ) {
+    if( key == "{REF}" )         { val = ident(); return true; }
+    if( key == "{VALUE}" )       { val = value(); return true; }
+    if( key == "{PART_NAME}" )   { val = mPart == nullptr ? QString{} : mPart->getTitle(); return true; }
+    if( key == "{COMP_NAME}" )   { val = mComponent == nullptr ? QString{} : mComponent->getTitle(); return true; }
+    }
+  return false;
+  }
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+//!
+//! \brief paramHierarchyProvider Enumerate parameter providers (excluding this)
+//!                               in descending priority order.
+//! \param fun                    Called for each provider. Returning true stops
+//!                               the walk and makes this function return true.
+//! \return                       true if fun() returned true for some provider
+//!
+bool SdGraphPartImp::paramHierarchyProvider( std::function<bool(const SdParamMap *map)> fun ) const
+  {
+  //If there section then use it as parameter source
+  if( mSections.count() && mSections.at(0).mSymImp && fun( mSections.at(0).mSymImp ) )
+    return true;
+  if( mPart != nullptr && fun( mPart ) )
+    return true;
+  if( mComponent != nullptr && fun( mComponent ) )
+    return true;
+  auto *plate = getPlate();
+  if( plate != nullptr ) {
+    if( fun(plate) )
+      return true;
+    auto *prj = plate->getProject();
+    if( prj != nullptr && fun(prj) )
+      return true;
+    }
+  return false;
+  }
 
 
 

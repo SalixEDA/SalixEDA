@@ -28,6 +28,8 @@ History
   11.09.2026 v3.8  Append text support in gerber export
                    Append options dialog for ai agent
   24.09.2026 v3.9  Append sheet and plate preview to intro page of project with link possibility
+  23.11.2026 v3.10 Global refactoring param system. Append parameter hierarchy and distributed parameter
+                   storage via commonXXX. Complete with variable parameters.
 */
 
 #ifndef SDCONFIG
@@ -39,7 +41,7 @@ History
 
 //Version definition
 #define SD_VERSION_MAJOR             3
-#define SD_VERSION_MINOR             9
+#define SD_VERSION_MINOR             10
 
 //Some defaults
 #define SD_DEFAULT_WEB               "www.SalixEDA.org"
