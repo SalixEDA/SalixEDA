@@ -10,8 +10,8 @@ struct SdPropText;
 
 class SdKiCadFootprint : public SdSeGroup<SdKiCadFootprint>
   {
-    SdProject   *mDestProject;
-    SdPItemPart *mPart;
+    SdProject       *mDestProject;
+    SdPItemPart     *mPart;
 
     QString          mName;
     SdSeInt          mVersion;
@@ -20,6 +20,7 @@ class SdKiCadFootprint : public SdSeGroup<SdKiCadFootprint>
     SdSeString       mDescr;
     SdSeString       mTags;
     SdKiCadFpAttr    mAttr;
+    QList<SdKiCadPad> mPadList;                //!< List of parsed pads
   public:
     SdKiCadFootprint( SdProject *prj );
 

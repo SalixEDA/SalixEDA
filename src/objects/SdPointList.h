@@ -28,6 +28,7 @@ class SdPointList : public QPolygon
   public:
     SdPointList() {}
     SdPointList( const SdPointList &src ) : QPolygon( src ) {}
+    SdPointList( const QPolygon &poly ) : QPolygon(poly) {}
 
     SdPointList& operator = (const SdPointList&) = default;
 

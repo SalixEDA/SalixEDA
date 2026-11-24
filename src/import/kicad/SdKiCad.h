@@ -422,14 +422,16 @@ struct SdKiCadZoneConnection : public SdSeGroupValidable<SdKiCadZoneConnection>
 
 struct SdKiCadFpPadAt : public SdSeGroup<SdKiCadFpPadAt>
   {
-    int mPosX;
-    int mPosY;
-    int mAngle = 0;
+    int   mPosX;
+    int   mPosY;
+    float mAngle = 0.0;
+
+    QPoint pos() const { return QPoint(mPosX,mPosY); }
 
     inline static const SdSeSerialList<SdKiCadFpPadAt> serialList = {
       sdSeScanIntScaled<SdKiCadFpPadAt, &SdKiCadFpPadAt::mPosX, SdKiCadFpScale >,
       sdSeScanIntScaled<SdKiCadFpPadAt, &SdKiCadFpPadAt::mPosY, SdKiCadFpScale >,
-      sdSeScanIntScaled<SdKiCadFpPadAt, &SdKiCadFpPadAt::mAngle, SdKiCadFpAngleScale, SdSeOptional >
+      sdSeScanFloat<SdKiCadFpPadAt, &SdKiCadFpPadAt::mAngle, SdSeOptional >
     };
   };
 
@@ -648,7 +650,7 @@ struct SdKiCadPad : public SdSeGroup<SdKiCadPad>
   };
 
 
-
+using SdKiCadPadList = QList<SdKiCadPad>;
 
 
 /*

@@ -75,8 +75,8 @@ class SdGraphPartPin : public SdGraph
     QList<int>    mPadSelect;  //!< Addon pads selection
   public:
     SdGraphPartPin();
-    SdGraphPartPin( SdPoint org, SdPoint numberPos, SdPoint namePos, const QString number );
-    SdGraphPartPin( SdPoint org, const SdPropPartPin &pinProp, SdPoint numberPos, const SdPropText &numberProp, SdPoint namePos, const SdPropText &nameProp, const QString number );
+    //SdGraphPartPin( SdPoint org, SdPoint numberPos, SdPoint namePos, const QString number );
+    SdGraphPartPin( SdPoint org, const SdPropPartPin &pinProp, SdPoint numberPos, const SdPropText &numberProp, SdPoint namePos, const SdPropText &nameProp, const QString number, const SdPartPadList &addonPadList = SdPartPadList{} );
 
     //Return pin number
     QString     getPinNumber() const { return mNumber; }

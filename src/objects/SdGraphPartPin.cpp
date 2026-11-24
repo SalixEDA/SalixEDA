@@ -94,8 +94,9 @@ SdGraphPartPin::SdGraphPartPin() :
 
 
 
-SdGraphPartPin::SdGraphPartPin(SdPoint org, const SdPropPartPin &pinProp, SdPoint numberPos, const SdPropText &numberProp, SdPoint namePos, const SdPropText &nameProp, const QString number) :
+SdGraphPartPin::SdGraphPartPin(SdPoint org, const SdPropPartPin &pinProp, SdPoint numberPos, const SdPropText &numberProp, SdPoint namePos, const SdPropText &nameProp, const QString number, const SdPartPadList &addonPadList) :
   SdGraph(),
+  mPadList(addonPadList),
   mPinSelect(false),  //Pin selected
   mNumSelect(false),  //Pin number selected
   mNamSelect(false)   //Pin name selected
