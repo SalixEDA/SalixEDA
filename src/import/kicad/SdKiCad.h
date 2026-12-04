@@ -438,12 +438,15 @@ struct SdKiCadFpPadAt : public SdSeGroup<SdKiCadFpPadAt>
 
 struct SdKiCadFpPadSize : public SdSeGroup<SdKiCadFpPadSize>
   {
-    int mSizeX;
-    int mSizeY;
+    float mSizeX;
+    float mSizeY = 0.0;
+
+    int sizeXum() const { return static_cast<int>(mSizeX * SdKiCadFpScale); }
+    int sizeYum() const { return static_cast<int>(mSizeX * SdKiCadFpScale); }
 
     inline static const SdSeSerialList<SdKiCadFpPadSize> serialList = {
-      sdSeScanIntScaled<SdKiCadFpPadSize, &SdKiCadFpPadSize::mSizeX, SdKiCadFpScale >,
-      sdSeScanIntScaled<SdKiCadFpPadSize, &SdKiCadFpPadSize::mSizeY, SdKiCadFpScale >
+      sdSeScanFloat<SdKiCadFpPadSize, &SdKiCadFpPadSize::mSizeX >,
+      sdSeScanFloat<SdKiCadFpPadSize, &SdKiCadFpPadSize::mSizeY, SdSeOptional >
     };
   };
 
@@ -454,14 +457,14 @@ struct SdKiCadFpPadSize : public SdSeGroup<SdKiCadFpPadSize>
 struct SdKiCadFpPadDrill : public SdSeGroupValidable<SdKiCadFpPadDrill>
   {
     QString          mOval;
-    int              mDiameter = 0;
-    int              mWidth = 0;
+    float            mDiameter = 0.0;
+    float            mWidth = 0.0;
     SdKiCadFpPadSize mOffset;
 
     inline static const SdSeSerialList<SdKiCadFpPadDrill> serialList = {
       sdSeScanName<SdKiCadFpPadDrill, &SdKiCadFpPadDrill::mOval, SdSeOptional>,
-      sdSeScanIntScaled<SdKiCadFpPadDrill, &SdKiCadFpPadDrill::mDiameter, SdKiCadFpScale >,
-      sdSeScanIntScaled<SdKiCadFpPadDrill, &SdKiCadFpPadDrill::mWidth, SdKiCadFpScale, SdSeOptional >
+      sdSeScanFloat<SdKiCadFpPadDrill, &SdKiCadFpPadDrill::mDiameter >,
+      sdSeScanFloat<SdKiCadFpPadDrill, &SdKiCadFpPadDrill::mWidth, SdSeOptional >
     };
 
     inline static const SdSeTokenMap<SdKiCadFpPadDrill> tokenMap = {
@@ -606,8 +609,8 @@ struct SdKiCadPad : public SdSeGroup<SdKiCadPad>
     SdSeStringOrName              mPinFunction;
     SdSeStringOrName              mPinType;
     SdSeIntScaled<SdKiCadFpScale> mDieLength;
-    SdSeIntScaled<SdKiCadFpScale> mSolderMaskMargin;
-    SdSeIntScaled<SdKiCadFpScale> mSolderPasteMargin;
+    SdSeDouble                    mSolderMaskMargin;
+    SdSeDouble                    mSolderPasteMargin;
     SdSeDouble                    mSolderPasteRatio;
     SdSeIntScaled<SdKiCadFpScale> mClearance;
     SdKiCadZoneConnection         mZoneConnection;

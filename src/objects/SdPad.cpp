@@ -166,7 +166,7 @@ void SdPad::addHoleSlot(float holeDiam, float slotLength)
 
 void SdPad::addMask(float maskThreshold)
   {
-  maskThreshold = qBound( 0.0f, maskThreshold, 10.0f );
+  maskThreshold = qBound( 0.01f, maskThreshold, 10.0f );
 
   mMaskThreshold = SdUtil::mm2um( maskThreshold );
   }
@@ -178,9 +178,9 @@ void SdPad::addMask(float maskThreshold)
 void SdPad::addStencil(float maskThreshold)
   {
   int minSize = mIsCircle ? mDiametrWidth : qMin( mDiametrWidth, mHeight );
-  int maxGap = minSize / 2.0f;
+  int maxGap = minSize / 2;
 
-  mStencilThreshold = qBound( 0, SdUtil::mm2um( maskThreshold ), maxGap );
+  mStencilThreshold = qBound( 5, SdUtil::mm2um( maskThreshold ), maxGap );
   mStencilRows = 0;
   mStencilCols = 0;
   mStencilWidth = 0;

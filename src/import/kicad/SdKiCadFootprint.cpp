@@ -15,6 +15,7 @@
 #include "objects/SdGraphText.h"
 #include "objects/SdGraphIdent.h"
 #include "objects/SdGraphValue.h"
+#include "objects/SdPad.h"
 
 
 SdKiCadFootprint::SdKiCadFootprint(SdProject *prj) :
@@ -29,6 +30,71 @@ void SdKiCadFootprint::prolog(SdScanerSe *)
   //Create part
   mPart = new SdPItemPart();
   }
+
+
+static SdPartPadList kiCadPadToSalixPadList( const SdKiCadPad &pad )
+  {
+  SdPartPadList padList;
+  SdPartPad partPad;
+  SdPad salixPad;
+  SdPoint origin;
+
+  partPad.mOffset = pad.mPosWithRotation.pos();
+  bool isMaskLayerPresent = false;
+  bool isStencilLayerPresent = false;
+  for( const QString &kiCadLayerName : std::as_const(pad.mLayers.mList) ) {
+    if( kiCadLayerName.startsWith("*.") )  partPad.mSide = stmThrough;
+    if( kiCadLayerName.startsWith("F.") ) partPad.mSide = stmTop;
+    if( kiCadLayerName.startsWith("B.") ) partPad.mSide = stmBottom;
+
+    if( kiCadLayerName.endsWith(".Mask") ) isMaskLayerPresent = true;
+    if( kiCadLayerName.endsWith(".Paste") ) isStencilLayerPresent = true;
+    }
+
+  switch( pad.mShape ) {
+    case SdKiCadPad::padCircle :
+      salixPad.setCircle( pad.mSize.mSizeX, pad.mPosWithRotation.mAngle );
+      break;
+    case SdKiCadPad::padRect :
+      salixPad.setRect( pad.mSize.mSizeX, pad.mSize.mSizeY, 0.0, pad.mPosWithRotation.mAngle );
+      break;
+    case SdKiCadPad::padRoundrect :
+      salixPad.setRect( pad.mSize.mSizeX, pad.mSize.mSizeY, pad.mRoundRectRatio.value(), pad.mPosWithRotation.mAngle );
+      break;
+    case SdKiCadPad::padOval :
+    case SdKiCadPad::padTrapezoid :
+    case SdKiCadPad::padCustom :
+      break;
+    }
+
+  if( pad.mSolderMaskMargin.isValid() || isMaskLayerPresent )
+    salixPad.addMask( pad.mSolderMaskMargin.value() );
+  if( pad.mSolderPasteMargin.isValid() || isStencilLayerPresent )
+    salixPad.addStencil( pad.mSolderPasteMargin.value() );
+  if( pad.mDrill.isValid() ) {
+    if( pad.mDrill.mOffset.sizeXum() != 0 || pad.mDrill.mOffset.sizeYum() != 0 ) {
+      //Pad without hole
+      partPad.mPinType = salixPad.name();
+      padList.append( partPad );
+
+      //Separate pad with hole only
+      partPad.mOffset += SdPoint( pad.mDrill.mOffset.sizeXum(), pad.mDrill.mOffset.sizeYum() );
+      //Make pad diametr same as drill hole to remove previous pad description
+      salixPad.setCircle( pad.mDrill.mDiameter );
+      }
+    if( pad.mDrill.mOval.isEmpty() )
+      //Simple circle hole
+      salixPad.addHole( pad.mDrill.mDiameter );
+    else
+      //Hole as slot
+      salixPad.addHoleSlot( pad.mDrill.mDiameter, pad.mDrill.mWidth );
+    }
+  partPad.mPinType = salixPad.name();
+
+  padList.append( partPad );
+  return padList;
+  }
+
 
 void SdKiCadFootprint::epilog(SdScanerSe *)
   {
@@ -293,8 +359,8 @@ void SdKiCadFootprint::fp_pad(SdScanerSe *scaner)
     propLine.mType  = SdPvInt(dltSolid);
 
     SdPoint center( fpPad.mPosWithRotation.mPosX, fpPad.mPosWithRotation.mPosY );
-    int halfWidth  = fpPad.mSize.mSizeX / 2;
-    int halfHeight = fpPad.mSize.mSizeY / 2;
+    int halfWidth  = fpPad.mSize.sizeXum() / 2;
+    int halfHeight = fpPad.mSize.sizeYum() / 2;
 
     //Draw pad on every listed layer
     auto drawPad = [&]( SdGraph *graph ) {
