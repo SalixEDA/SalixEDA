@@ -44,6 +44,7 @@ docs.CONFIG += recursive  # Позволяет цели зависеть от д
 
 
 SOURCES += \
+    SvLib/SvMcpServer.cpp \
     ai/SdAiGateway.cpp \
     guider/SdGuiderDialog.cpp \
     guider/SdGuiderEvent.cpp \
@@ -449,6 +450,10 @@ SOURCES += \
 
 HEADERS  += \
     SvLib/SvJson3dIO.h \
+    SvLib/SvMcpHttpTransport.h \
+    SvLib/SvMcpServer.h \
+    SvLib/SvMcpTransport.h \
+    SvLib/SvMcpVpsTransport.h \
     ai/SdAiAgentDef.h \
     ai/SdAiGateway.h \
     guider/SdGuiderDialog.h \
