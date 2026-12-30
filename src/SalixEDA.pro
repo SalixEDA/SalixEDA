@@ -7,7 +7,7 @@ CONFIG += c++20
 #CONFIG += force_debug_info
 QMAKE_CXXFLAGS += -fconcepts
 
-QT       += core gui network sql printsupport multimedia opengl svg openglwidgets multimediawidgets core5compat
+QT       += core gui network sql printsupport multimedia opengl svg openglwidgets multimediawidgets core5compat httpserver
 
 greaterThan(QT_MAJOR_VERSION, 4): QT += widgets
 
@@ -45,7 +45,10 @@ docs.CONFIG += recursive  # Позволяет цели зависеть от д
 
 SOURCES += \
     SvLib/SvMcpServer.cpp \
+    ai/SdAiAgent.cpp \
+    ai/SdAiEntry.cpp \
     ai/SdAiGateway.cpp \
+    ai/SdAiToolCall.cpp \
     guider/SdGuiderDialog.cpp \
     guider/SdGuiderEvent.cpp \
     guider/SdGuiderSnapshot.cpp \
@@ -149,6 +152,7 @@ SOURCES += \
     objects/SdGraphScriptRef.cpp \
     objects/SdGraphScriptRefMap.cpp \
     objects/SdJsonIO.cpp \
+    objects/SdMcpServer.cpp \
     objects/SdNetPinRef.cpp \
     objects/SdParamMap.cpp \
     objects/SdPartImpRelativePosition.cpp \
@@ -454,8 +458,11 @@ HEADERS  += \
     SvLib/SvMcpServer.h \
     SvLib/SvMcpTransport.h \
     SvLib/SvMcpVpsTransport.h \
+    ai/SdAiAgent.h \
     ai/SdAiAgentDef.h \
+    ai/SdAiEntry.h \
     ai/SdAiGateway.h \
+    ai/SdAiToolCall.h \
     guider/SdGuiderDialog.h \
     guider/SdGuiderEvent.h \
     guider/SdGuiderSnapshot.h \
@@ -567,6 +574,7 @@ HEADERS  += \
     objects/SdGraphScriptRefMap.h \
     objects/SdGraphSymPinsMap.h \
     objects/SdJsonIO.h \
+    objects/SdMcpServer.h \
     objects/SdNetPinRef.h \
     objects/SdParamMap.h \
     objects/SdPartImpInfo.h \

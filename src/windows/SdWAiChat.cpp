@@ -1,5 +1,6 @@
 #include "SdWAiChat.h"
-#include "ai/SdAiGateway.h"
+#include "ai/SdAiAgent.h"
+#include "ai/SdAiEntry.h"
 
 #include <QTextBrowser>
 #include <QTextEdit>
@@ -8,40 +9,57 @@
 #include <QHBoxLayout>
 #include <QCloseEvent>
 #include <QTextDocument>
-#include <QTextDocumentFragment>
-#include <QTextBlock>
+#include <QTextCursor>
+#include <QTextFrame>
+#include <QScrollBar>
 #include <QVariantAnimation>
 #include <QTimer>
 #include <QApplication>
 #include <QMainWindow>
 #include <QMutex>
 #include <QMutexLocker>
+#include <QSystemTrayIcon>
+#include <QIcon>
+#include <QEvent>
 
 
 SdWAiChat::SdWAiChat(QWidget *parent)
-  : QWidget(parent, Qt::Window | Qt::WindowStaysOnTopHint | Qt::CustomizeWindowHint | Qt::WindowTitleHint | Qt::WindowCloseButtonHint)
+  : QWidget(parent, Qt::Window | Qt::WindowStaysOnTopHint | Qt::CustomizeWindowHint | Qt::WindowTitleHint | Qt::WindowCloseButtonHint | Qt::WindowMinimizeButtonHint)
 //  : QWidget(parent, Qt::Window | Qt::WindowStaysOnTopHint) // Set as top-level window staying above modal dialogs
   , mChatLog(nullptr)
   , mInputFields(nullptr)
   , mSendButton(nullptr)
+  , mTrayIcon(nullptr)
+  , mLastRenderedEntryId(0)
   {
   setupUi();
 
-  // Initialize the 10-second delay timer
-  mFadeDelayTimer = new QTimer(this);
-  mFadeDelayTimer->setSingleShot(true);
-  mFadeDelayTimer->setInterval(10000); // 10 seconds
+  // Replace the window/taskbar icon with the AI chat icon
+  setWindowIcon( QIcon(QStringLiteral(":/pic/aiChat.png")) );
 
-  // Connect timer and animation signals
-  connect(mFadeDelayTimer, &QTimer::timeout, this, &SdWAiChat::onFadeTimeout);
+  // Create system tray icon to restore the window after minimizing or closing
+  if( QSystemTrayIcon::isSystemTrayAvailable() ) {
+    mTrayIcon = new QSystemTrayIcon( windowIcon(), this );
+    mTrayIcon->setToolTip( windowTitle() );
+    connect( mTrayIcon, &QSystemTrayIcon::activated, this,
+             [this](QSystemTrayIcon::ActivationReason reason) {
+               if( reason == QSystemTrayIcon::Trigger || reason == QSystemTrayIcon::DoubleClick ) {
+                 showNormal();
+                 raise();
+                 activateWindow();
+                 }
+               } );
+    mTrayIcon->show();
+    }
 
-  // Install the event filter to monitor focus shifts on the window and its inputs
-  installEventFilter(this);
-  mInputFields->installEventFilter(this);
-  mChatLog->installEventFilter(this);
+  SdAiAgent *agent = SdAiAgent::instance();
+  connect( agent, &SdAiAgent::historyUpdate, this, &SdWAiChat::onAgentHistoryUpdate );
+  connect( agent, &SdAiAgent::lastEntryChanged, this, &SdWAiChat::onAgentLastEntryChanged );
+  connect( agent, &SdAiAgent::statusChanged, this, &SdWAiChat::onAgentStatusChanged );
+  connect( mChatLog, &QTextBrowser::anchorClicked, agent, &SdAiAgent::handleLink );
 
-  connect( this, &SdWAiChat::userQuestion, SdAiGateway::instance(), &SdAiGateway::userQuestion, Qt::QueuedConnection );
-  connect( SdAiGateway::instance(), &SdAiGateway::answer, this, &SdWAiChat::appendAiMessage, Qt::QueuedConnection );
+  onAgentHistoryUpdate();
+  onAgentStatusChanged( agent->status() );
   }
 
 
@@ -63,18 +81,21 @@ void SdWAiChat::closeEvent(QCloseEvent *event)
   {
   // Intercept the close action, ignore the destruction, and simply hide the UI
   event->ignore();
+  if( mTrayIcon != nullptr )
+    mTrayIcon->show();
   this->hide();
   }
 
 
 
 
+
 void SdWAiChat::showEvent(QShowEvent *event)
   {
-  QWidget::showEvent(event);
+  if( isMinimized() )
+    setWindowState( windowState() & ~Qt::WindowMinimized );
 
-  // Make sure we clear any running animations or opacity distortions upon appearing
-  abortFadingAndRestore();
+  QWidget::showEvent(event);
 
   // Find the active main window of the application to position against it
   QWidget *mainWindow = nullptr;
@@ -103,26 +124,22 @@ void SdWAiChat::showEvent(QShowEvent *event)
 
 
 
-bool SdWAiChat::eventFilter(QObject *watched, QEvent *event)
+void SdWAiChat::changeEvent(QEvent *event)
   {
-  // Detect when focus enters this window or any of its internal focusable widgets
-  if( event->type() == QEvent::FocusIn )
-    abortFadingAndRestore();
-
-  // Detect when focus leaves
-  else if( event->type() == QEvent::FocusOut ) {
-    // Check if the newly focused widget is still a part of our chat window hierarchy
-    QWidget *focusedWidget = QApplication::focusWidget();
-    if( !focusedWidget || (focusedWidget != this && !isAncestorOf(focusedWidget)) ) {
-      // Focus has completely exited the chat system scope; start the countdown
-      if( !mFadeDelayTimer->isActive() ) {
-        mFadeDelayTimer->start();
+  if( event->type() == QEvent::WindowStateChange && isMinimized() ) {
+    // Hide after the minimize operation completes so the window folds into the tray
+    QTimer::singleShot( 0, this, [this]() {
+      if( isMinimized() ) {
+        if( mTrayIcon != nullptr )
+          mTrayIcon->show();
+        hide();
         }
-      }
+      } );
     }
-
-  return QWidget::eventFilter(watched, event);
+  QWidget::changeEvent(event);
   }
+
+
 
 
 
@@ -166,7 +183,6 @@ void SdWAiChat::setupUi()
 
   // Establish signal-slot connections
   connect(mSendButton, &QPushButton::clicked, this, &SdWAiChat::onSendButtonClicked);
-  connect(mChatLog, &QTextBrowser::anchorClicked, this, &SdWAiChat::onAnchorClicked);
   }
 
 
@@ -175,177 +191,142 @@ void SdWAiChat::setupUi()
 
 void SdWAiChat::onSendButtonClicked()
   {
-  QString queryText = mInputFields->toPlainText().trimmed();
-  if( queryText.isEmpty() ) return;
+  const QString queryText = mInputFields->toPlainText().trimmed();
+  if( queryText.isEmpty() )
+    return;
 
-  if( mDialog.size() & 1 )
-    mDialog.append( mAnswer );
-
-  mDialog.append( queryText );
-
-  appendUserMessage( queryText );
   mInputFields->clear();
-
-  emit userQuestion( mDialog );
+  SdAiAgent::instance()->ask( queryText );
   }
 
 
 
 
 
-
-
-
-void SdWAiChat::appendUserMessage(const QString &msg)
+void SdWAiChat::onAgentHistoryUpdate()
   {
-  // 1. Создаем временный документ и загружаем Markdown
-  QTextDocument tempDoc;
-  tempDoc.setPlainText(msg);
+  const int verticalScroll = mChatLog->verticalScrollBar()->value();
+  const int horizontalScroll = mChatLog->horizontalScrollBar()->value();
 
-  // 4. Теперь безопасно оборачиваем чистый фрагмент в единый визуальный контейнер <div>
-  QString finalMessageHtml = QString(
-                               "<table width=\"100%\">"
-                               "  <tr>"
-                               "    <td width=\"5%\"></td>"
-                               "    <td bgcolor=\"#D1E8FF\" style=\"padding: 8px;\">"
-                               "      <b>%1:</b><br>%2"
-                               "    </td>"
-                               "  </tr>"
-                               "</table>").arg( tr("You"), extractBody(tempDoc.toHtml()) ) ;
+  QString fullHtml;
+  mLastRenderedEntryId = 0;
 
-  // 5. Добавляем монолитный блок в лог
-  mChatLog->append(finalMessageHtml);
+  const SdAiEntryList &entries = SdAiAgent::instance()->entries();
+  for( const SdAiEntry &entry : entries ) {
+    const QString html = entry.asHtmlCard();
+    if( html.isEmpty() )
+      continue;
+    fullHtml += html;
+    mLastRenderedEntryId = entry.id();
+    }
+
+  mChatLog->setHtml( fullHtml );
+  mChatLog->verticalScrollBar()->setValue( verticalScroll );
+  mChatLog->horizontalScrollBar()->setValue( horizontalScroll );
+
+  // Restore scroll position again after the document layout is updated
+  QTimer::singleShot( 0, this, [this, verticalScroll, horizontalScroll]() {
+    mChatLog->verticalScrollBar()->setValue( verticalScroll );
+    mChatLog->horizontalScrollBar()->setValue( horizontalScroll );
+    } );
   }
 
 
 
-#if 0
-void SdWAiChat::appendAiMessage(const QString &msg)
+
+
+void SdWAiChat::onAgentLastEntryChanged(quint64 entryId)
   {
-  // 1. Создаем временный документ и загружаем Markdown
-  QTextDocument tempDoc;
-  tempDoc.setMarkdown(msg);
+  const SdAiEntryList &entries = SdAiAgent::instance()->entries();
+  const SdAiEntry *entry = nullptr;
+  for( const SdAiEntry &item : entries ) {
+    if( item.id() == entryId ) {
+      entry = &item;
+      break;
+      }
+    }
+  if( entry == nullptr )
+    return;
 
-  // 4. Теперь безопасно оборачиваем чистый фрагмент в единый визуальный контейнер <div>
-  QString finalMessageHtml = QString(
-      "<table width=\"100%\">"
-      "  <tr>"
-//      "    <td bgcolor=\"#EAEAEA\" style=\"padding: 8px;\">"
-      "    <td style=\"padding: 8px;\">"
-      "      <b>%1:</b><br>%2"
-      "    </td>"
-      "    <td width=\"5%\"></td>"
-      "  </tr>"
-      "</table>").arg( tr("System"), extractBody(tempDoc.toHtml()) ) ;
+  const QString html = entry->asHtmlCard();
+  if( html.isEmpty() ) {
+    if( entryId == mLastRenderedEntryId )
+      onAgentHistoryUpdate();
+    return;
+    }
 
-  // 5. Добавляем монолитный блок в лог
-  mChatLog->append(finalMessageHtml);
-  }
-#endif
-
-void SdWAiChat::appendAiMessage(int answerId, const QString &answer) {
-  bool isNext = answerId == mAnswerId;
-  //Prepare final message
-  if( isNext ) {
-    // If the token is empty, generation for this ID has completed naturally
-    if(answer.isEmpty())
-      return;
-    mAnswer.append( answer );
+  const bool isLastEntry = !entries.isEmpty() && entries.last().id() == entryId;
+  if( entryId == mLastRenderedEntryId ) {
+    // Incremental update of the active card: replace its table frame in place
+    replaceLastCard( html );
+    }
+  else if( isLastEntry ) {
+    appendCard( html );
+    mLastRenderedEntryId = entryId;
     }
   else {
-    mAnswer = answer;
-    mAnswerId = answerId;
+    // Non-last card changed (for example, a toggle in older history)
+    onAgentHistoryUpdate();
     }
+  }
 
-  // Convert Markdown source to raw HTML layout
-  QTextDocument tempDoc;
-  tempDoc.setMarkdown(mAnswer);
 
-  QString body = extractBody(tempDoc.toHtml());
 
-  // Wrap with boundary markers using the current response transaction ID
-  QString finalMessageHtml = QString(
-                               "<table width=\"100%\">"
-                               "  <tr>"
-                               "    <td style=\"padding: 8px;\">"
-                               "      <b>%1:</b><br>%2"
-                               "    </td>"
-                               "    <td width=\"5%\"></td>"
-                               "  </tr>"
-                               "</table>")
-                             .arg( tr("System"), body);
 
-  // Check if this is a completely new response sequence
-  if( isNext ) {
-    auto childList = mChatLog->document()->rootFrame()->childFrames();
+
+void SdWAiChat::onAgentStatusChanged(SdAiAgentStatus status)
+  {
+  mSendButton->setEnabled( status == SdAiAgentStatus::Ready );
+  }
+
+
+
+
+
+void SdWAiChat::appendCard(const QString &html)
+  {
+  if( html.isEmpty() )
+    return;
+  mChatLog->append( html );
+  }
+
+
+
+
+
+void SdWAiChat::replaceLastCard(const QString &html)
+  {
+  auto childList = mChatLog->document()->rootFrame()->childFrames();
+  if( childList.count() >= 2 ) {
     QTextFrame *lastFrame = childList.last();
-    // 1. Получаем позиции начала и конца из фрейма таблицы
-    int startPos = childList.at(childList.count() - 2)->lastPosition() + 1;
-    int endPos = lastFrame->lastPosition() + 1;
+    // 1. Get start and end positions of the last table card frame
+    const int startPos = childList.at( childList.count() - 2 )->lastPosition() + 1;
+    const int endPos = lastFrame->lastPosition() + 1;
 
-    // 2. Создаем курсор, привязанный к документу лога
-    QTextCursor cursor(mChatLog->document());
+    // 2. Create a cursor bound to the chat log document
+    QTextCursor cursor( mChatLog->document() );
 
-    // 3. Перемещаем курсор в начальную позицию фрейма
-    cursor.setPosition(startPos);
+    // 3. Move cursor to the start position of the frame
+    cursor.setPosition( startPos );
 
-    // 4. Выделяем фрагмент до конечной позиции фрейма
-    // Флаг QTextCursor::KeepAnchor указывает, что нужно именно выделить текст (вытащить якорь)
-    cursor.setPosition(endPos, QTextCursor::KeepAnchor);
+    // 4. Select the fragment up to the end of the frame
+    cursor.setPosition( endPos, QTextCursor::KeepAnchor );
 
-    // 5. Удаляем выделенный фрейм вместе со всей его служебной HTML-структурой
+    // 5. Remove the selected frame together with its HTML structure
     cursor.removeSelectedText();
-
     }
-  // Append the clean atomic chunk down into the log interface
-  mChatLog->append(finalMessageHtml);
-  }
-
-
-
-
-
-QString SdWAiChat::extractBody(const QString &fullHtml)
-  {
-  // 2. Чисто вырезаем содержимое между <body> и </body>
-  // Это гарантирует отсутствие глобальных тегов <html> и <style>, ломающих верстку
-  int bodyStart = fullHtml.indexOf("<body");
-  if( bodyStart != -1 ) {
-    // Находим закрывающую угловую скобку тега <body ...>
-    bodyStart = fullHtml.indexOf('>', bodyStart) + 1;
-    int bodyEnd = fullHtml.indexOf("</body>", bodyStart);
-
-    if( bodyEnd != -1 )
-      return fullHtml.mid(bodyStart, bodyEnd - bodyStart).trimmed();
+  else if( childList.count() == 1 ) {
+    // Only one card exists, so replacing it is equivalent to a clean redraw
+    mChatLog->clear();
     }
 
-  return QString{};
-  }
-
-
-
-void SdWAiChat::onAnchorClicked(const QUrl &url)
-  {
-  // Intercept the link path/text and push it directly into the chat's text input bar
-  QString linkText = url.toString();
-  }
-
-
-
-
-void SdWAiChat::onFadeTimeout()
-  {
-  mFadeDelayTimer->stop();
-  hide();
+  appendCard( html );
   }
 
 
 
 
 
-void SdWAiChat::abortFadingAndRestore()
-  {
-  // Cease all active countdown configurations and force complete window visibility
-  mFadeDelayTimer->stop();
-  }
+
+
 

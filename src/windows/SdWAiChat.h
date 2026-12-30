@@ -14,19 +14,20 @@ Description
   SdWAiChat Overlay subsystem for display ai-chat.
 
   This class provides a classic chat interface comprising a text log viewer and a message
-  entry field with a send button.
-
-  Architecture Overview
-  Unlike conversational AI systems, this application interfaces with an embedding system
-  or context-free model. Consequently, the chat lacks backend session memory or history retention.
-  Each interaction is treated as an autonomous Request-Response cycle.
+  entry field with a send button. It is a view of the SdAiAgent conversation model and
+  renders each model entry as an HTML card through SdAiEntry::asHtmlCard().
 
   UX and UI Strategy
   - The chat log remains on screen purely for user reference, enabling them to compare results
     and copy previously generated data.
-    the system's stateless nature.
-  - Visual separation of "User Queries" and "AI Responses" can be prototyped using lightweight,
+  - Visual separation of user queries and assistant responses is implemented with lightweight,
     table-based HTML formatting directly within the QTextBrowser component.
+  - The last conversation card is replaced in place on incremental updates instead of redrawing
+    the whole document.
+
+History
+  30.12.2026 v1 Initial version
+  30.12.2026 v2 Switch chat UI to SdAiAgent card rendering
 */
 #ifndef SDWAICHAT_H
 #define SDWAICHAT_H
@@ -36,7 +37,10 @@ Description
 class QTextBrowser;
 class QTextEdit;
 class QPushButton;
+class QTimer;
 class QVariantAnimation;
+class QSystemTrayIcon;
+enum class SdAiAgentStatus;
 
 //!
 //! \brief The SdWAiChat class Overlay subsystem for display ai-chat
@@ -54,16 +58,11 @@ class SdWAiChat : public QWidget
   {
     Q_OBJECT
 
-    QTextBrowser *mChatLog;        //!< Widget to display the conversation history.
-    QTextEdit    *mInputFields;    //!< Multi-line text input field for typing queries.
-    QPushButton  *mSendButton;     //!< Button triggered to submit the query.
-
-    QTimer       *mFadeDelayTimer; //!< Timer to manage the 10-second delay before fading.
-
-    QString       mAnswer;         //!< Assistant answer collect buffer
-    int           mAnswerId;       //!< Assistant answer id
-
-    QStringList   mDialog;
+    QTextBrowser     *mChatLog;             //!< Widget to display the conversation history.
+    QTextEdit        *mInputFields;         //!< Multi-line text input field for typing queries.
+    QPushButton      *mSendButton;          //!< Button triggered to submit the query.
+    QSystemTrayIcon  *mTrayIcon;             //!< System tray icon used to restore the minimized window.
+    quint64           mLastRenderedEntryId; //!< Identifier of the last entry rendered in the chat log.
 
     //!
     //! \brief SdWAiChat Constructs the chat window.
@@ -84,9 +83,6 @@ class SdWAiChat : public QWidget
     //! \brief Deleted assignment operator to enforce Singleton pattern.
     SdWAiChat& operator=(const SdWAiChat&) = delete;
 
-  signals:
-    void userQuestion( const QStringList &dialog );
-
   protected:
     //!
     //! \brief closeEvent Intercepts the close event to hide the window instead of destroying it.
@@ -99,11 +95,9 @@ class SdWAiChat : public QWidget
     /// @param event Pointer to the show event object.
     virtual void showEvent(QShowEvent *event) override;
 
-    /// @brief Filters events globally for this widget to track focus shifts.
-    /// @param watched The object being monitored.
-    /// @param event The event being dispatched.
-    /// @return True if the event was handled and should be stopped, false otherwise.
-    virtual bool eventFilter(QObject *watched, QEvent *event) override;
+    /// @brief Hides the window to the system tray when it is minimized.
+    /// @param event Pointer to the change event object.
+    virtual void changeEvent(QEvent *event) override;
 
   private slots:
     //!
@@ -111,14 +105,23 @@ class SdWAiChat : public QWidget
     //!
     void onSendButtonClicked();
 
-    /// @brief Intercepts link clicks within the chat log and places them into the input field.
-    /// @param url The clicked link URL.
-    void onAnchorClicked(const QUrl &url);
 
-    /// @brief Initiates the smooth opacity fade animation after the delay expires.
-    void onFadeTimeout();
+    //!
+    //! \brief onAgentHistoryUpdate Redraws the whole conversation from the agent entries
+    //!
+    void onAgentHistoryUpdate();
 
-    void appendAiMessage(int answerId, const QString &answer);
+    //!
+    //! \brief onAgentLastEntryChanged Updates or appends the last conversation card
+    //! \param entryId               Identifier of the changed entry
+    //!
+    void onAgentLastEntryChanged(quint64 entryId);
+
+    //!
+    //! \brief onAgentStatusChanged Updates chat controls according to agent status
+    //! \param status               Current agent interaction status
+    //!
+    void onAgentStatusChanged(SdAiAgentStatus status);
 
   private:
     //!
@@ -127,15 +130,16 @@ class SdWAiChat : public QWidget
     void setupUi();
 
     //!
-    //! \brief appendTestMessages Injects mock HTML-table messages into the browser for layout evaluation.
+    //! \brief appendCard Appends an HTML card to the chat log
+    //! \param html       HTML card fragment
     //!
-    void appendTestMessages();
+    void appendCard(const QString &html);
 
-    void appendUserMessage( const QString &msg );
-
-    //void appendAiMessage( const QString &msg );
-
-    QString extractBody(const QString &fullHtml );
+    //!
+    //! \brief replaceLastCard Replaces the last HTML card in the chat log
+    //! \param html            HTML card fragment
+    //!
+    void replaceLastCard(const QString &html);
 
     /// @brief Resets the window state back to fully opaque and stops any fade timers.
     void abortFadingAndRestore();

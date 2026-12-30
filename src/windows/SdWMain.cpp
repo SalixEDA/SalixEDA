@@ -635,6 +635,8 @@ void SdWMain::closeEvent(QCloseEvent *ev)
 
   //If all closed
   if( mWProjectList->isEmpty() ) {
+    //Delete ai chat window
+    SdWAiChat::instance()->deleteLater();
     //Save settings: main window maximisation and splitter position
     QSettings s;
     s.setValue( QString(SDK_WMAIN_MAX), isMaximized() );

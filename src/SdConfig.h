@@ -30,6 +30,7 @@ History
   24.09.2026 v3.9  Append sheet and plate preview to intro page of project with link possibility
   23.11.2026 v3.10 Global refactoring param system. Append parameter hierarchy and distributed parameter
                    storage via commonXXX. Complete with variable parameters.
+  30.12.2026 v3.11 Appended ai assistent
 */
 
 #ifndef SDCONFIG
@@ -41,7 +42,7 @@ History
 
 //Version definition
 #define SD_VERSION_MAJOR             3
-#define SD_VERSION_MINOR             10
+#define SD_VERSION_MINOR             11
 
 //Some defaults
 #define SD_DEFAULT_WEB               "www.SalixEDA.org"

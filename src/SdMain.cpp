@@ -18,6 +18,8 @@ Description
 #include "objects/SdPulsar.h"
 #include "objects/SdEnvir.h"
 #include "objects/SdProp.h"
+#include "objects/SdMcpServer.h"
+#include "ai/SdAiAgent.h"
 #include "library/SdLibraryStorage.h"
 //#include "3dr/Sd3drModel.h"
 
@@ -116,6 +118,8 @@ int main(int argc, char *argv[])
   //Open library for objectFactory system
   SdLibraryStorage::instance()->libraryInit();
 
+  //Prepare ai chat
+  SdAiAgent::instance()->setMcpServer( SdMcpServer::instance() );
 
   //Creating application main window
   SdWMain w( arg );

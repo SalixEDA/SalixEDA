@@ -482,11 +482,17 @@ class SvMcpServer : public QObject
     //! \brief setInstructions Sets optional system instructions sent to client on initialize
     //! \param instructions    Instructions text for LLM
     //!
-    void setInstructions(const QString& instructions);
+    void            setInstructions(const QString& instructions);
+
+    //!
+    //! \brief instructions Returns mcp-server instructions
+    //! \return             instructions
+    //!
+    QString         instructions() const { return mInstructions; }
 
 
     //!
-    //! \brief toolList Returns descriptors of registered tools in tools/list format
+    //! \brief toolList      Returns descriptors of registered tools in tools/list format
     //! \param availableOnly If true, only tools currently available in application state are returned
     //! \return              JSON array of objects with name, description and inputSchema
     //!
