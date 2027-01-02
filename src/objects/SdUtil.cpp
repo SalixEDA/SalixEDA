@@ -198,34 +198,37 @@ QPolygonF SdUtil::polygonOverCircle(int centerx, int centery, int radius, int si
 //!
 //! \brief roundrect Creates polygon for rectangle with rounded corners
 //! \param r         Rectangle in integer coordinates (SdPoint system: Y up)
-//! \param ratio     Rounding ratio in internal units (same as radius)
-//! \param sides     Total number of points in polygon (should be multiple of 4)
-//!                  Minimum 4 (just rectangle), recommended 16-32 for smooth corners
+//! \param ratio     Rounding radius as thousandths of the smaller rectangle side
+//!                  (0..500, where 500 gives a radius equal to half the smaller side)
+//! \param sides     Total number of points in polygon (multiple of 4, rounded up)
+//!                  Minimum 4 for a rectangle, minimum 8 for rounded corners
+//!                  (recommended 16-40 for smooth corners)
 //! \return          Polygon approximating rounded rectangle with specified total points
-//!                  Points are in SdPoint coordinate system (Y up)
+//!                  Points are in SdPoint coordinate system (Y up), counterclockwise
 //!
 QPolygonF SdUtil::roundrect(QRect r, int ratio, int sides)
   {
   QPolygonF pgn;
 
-  // Ensure sides is at least 4 and adjust to be multiple of 4
+  // Ensure sides is at least 4
   if( sides < 4 )
     sides = 16;  // Default to 16 if too small
 
-  // Round to nearest multiple of 4
+  // Round up to multiple of 4
   int remainder = sides % 4;
   if( remainder != 0 )
-    sides += (4 - remainder); // Round up
+    sides += (4 - remainder);
 
-  // Get rectangle dimensions
-  int left   = r.left();
-  int top    = r.top();      // Top is smaller Y (since Y goes up)
-  int right  = r.right();
-  int bottom = r.bottom();   // Bottom is larger Y (since Y goes up)
+  // Get rectangle bounds and dimensions
+  // In SdPoint (Y up) system minimum Y is the lower side and maximum Y is the upper side
+  int xMin   = r.left();
+  int xMax   = r.right();
+  int yMin   = r.top();
+  int yMax   = r.bottom();
   int width  = r.width();
   int height = r.height();
 
-  // Calculate radius from ratio (ratio is in thousandths)
+  // Calculate radius from ratio (ratio is in thousandths of the smaller side)
   int radius = qMin(width, height) * qBound(0,ratio,500) / 1000;
 
 
@@ -233,31 +236,35 @@ QPolygonF SdUtil::roundrect(QRect r, int ratio, int sides)
     int segmentsPerSide = sides / 4;  // Number of points on each side (including corners)
     // Simple rectangle - distribute points evenly along each side
     for( int i = 0; i <= segmentsPerSide; i++ ) {
-      // Top side (left to right)
-      double x = left + (right - left) * i / segmentsPerSide;
-      pgn << QPointF(x, top);
+      // Lower side (left to right)
+      double x = xMin + (xMax - xMin) * i / segmentsPerSide;
+      pgn << QPointF(x, yMin);
       }
 
     for( int i = 1; i <= segmentsPerSide; i++ ) {
-      // Right side (top to bottom)
-      double y = top + (bottom - top) * i / segmentsPerSide;
-      pgn << QPointF(right, y);
+      // Right side (bottom to top)
+      double y = yMin + (yMax - yMin) * i / segmentsPerSide;
+      pgn << QPointF(xMax, y);
       }
 
     for( int i = 1; i <= segmentsPerSide; i++ ) {
-      // Bottom side (right to left)
-      double x = right - (right - left) * i / segmentsPerSide;
-      pgn << QPointF(x, bottom);
+      // Upper side (right to left)
+      double x = xMax - (xMax - xMin) * i / segmentsPerSide;
+      pgn << QPointF(x, yMax);
       }
 
     for( int i = 1; i <= segmentsPerSide - 1; i++ ) {
-      // Left side (bottom to top)
-      double y = bottom - (bottom - top) * i / segmentsPerSide;
-      pgn << QPointF(left, y);
+      // Left side (top to bottom)
+      double y = yMax - (yMax - yMin) * i / segmentsPerSide;
+      pgn << QPointF(xMin, y);
       }
 
     return pgn;
     }
+
+  // At least two points are required for each rounded corner
+  if( sides < 8 )
+    sides = 8;
 
   int segmentsPerCorner = sides / 4;  // Number of points per corner (including endpoints)
   double step = 90.0 / (segmentsPerCorner - 1);  // Steps between points in degrees
@@ -270,28 +277,28 @@ QPolygonF SdUtil::roundrect(QRect r, int ratio, int sides)
     pgn << QPointF(x, y);
     };
 
-  // Bottom-right corner (270° to 360°) - start from bottom-most point
-  for( int i = 0; i <= segmentsPerCorner; i++ ) {
-    double angle = 270 + i * step;
-    addCornerPoint(angle, right - rad, bottom - rad);
-    }
-
-  // Bottom-left corner (180° to 270°)
-  for( int i = 1; i <= segmentsPerCorner; i++ ) {
-    double angle = 180 + i * step;
-    addCornerPoint(angle, left + rad, bottom - rad);
-    }
-
-  // Top-left corner (90° to 180°)
-  for( int i = 1; i <= segmentsPerCorner; i++ ) {
-    double angle = 90 + i * step;
-    addCornerPoint(angle, left + rad, top + rad);
-    }
-
-  // Top-right corner (0° to 90°)
-  for( int i = 1; i < segmentsPerCorner - 1; i++ ) {  // -1 to avoid duplicating start point
+  // Corner at maximum X and maximum Y (upper-right), 0° to 90°
+  for( int i = 0; i < segmentsPerCorner; i++ ) {
     double angle = i * step;
-    addCornerPoint(angle, right - rad, top + rad);
+    addCornerPoint(angle, xMax - rad, yMax - rad);
+    }
+
+  // Corner at minimum X and maximum Y (upper-left), 90° to 180°
+  for( int i = 0; i < segmentsPerCorner; i++ ) {
+    double angle = 90 + i * step;
+    addCornerPoint(angle, xMin + rad, yMax - rad);
+    }
+
+  // Corner at minimum X and minimum Y (lower-left), 180° to 270°
+  for( int i = 0; i < segmentsPerCorner; i++ ) {
+    double angle = 180 + i * step;
+    addCornerPoint(angle, xMin + rad, yMin + rad);
+    }
+
+  // Corner at maximum X and minimum Y (lower-right), 270° to 360°
+  for( int i = 0; i < segmentsPerCorner; i++ ) {
+    double angle = 270 + i * step;
+    addCornerPoint(angle, xMax - rad, yMin + rad);
     }
 
   return pgn;

@@ -186,6 +186,7 @@ class SdWCommand
 
     static QActionPtr   cmOption;
     static QActionPtr   cmTools;
+    static QActionPtr   cmAiAssistent;
 
     static QActionPtr   cmHelpContents;
     static QActionPtr   cmHelpIndex;

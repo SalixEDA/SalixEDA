@@ -157,6 +157,11 @@ void sdSeParseFlagBraced( SdScanerSe *scaner, SdSeObject *obj )
   static_assert(std::is_same_v<SdMemberType, bool&>, "Member must be a reference to bool" );
 
   obj->*Member = true;
+
+  if( scaner->token() == 'n' ) {
+    obj->*Member = scaner->tokenValue() == "yes";
+    scaner->tokenNext();
+    }
   scaner->matchToken( ')' );
   }
 

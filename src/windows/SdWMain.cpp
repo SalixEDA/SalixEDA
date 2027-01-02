@@ -2193,7 +2193,7 @@ void SdWMain::cmHelpForward()
 
 
 
-void SdWMain::cmHelpAi()
+void SdWMain::cmAiAssistent()
   {
   SdWAiChat::instance()->show();
   SdWAiChat::instance()->raise();

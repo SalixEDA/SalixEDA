@@ -298,6 +298,7 @@ class SdWMain : public QMainWindow
     void cmOption();
     void cmLibrary();
     void cmRef2LibraryObject();
+    void cmAiAssistent();
 
     void cmHelpIntro();
     void cmHelpPage( const QString topic );
@@ -307,7 +308,6 @@ class SdWMain : public QMainWindow
     void cmHelpRegistration();
     void cmHelpBackward();
     void cmHelpForward();
-    void cmHelpAi();
 
     void cmGuiderDialog();
     void cmGuiderSnapshotSave();

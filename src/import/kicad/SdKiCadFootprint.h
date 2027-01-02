@@ -42,6 +42,8 @@ class SdKiCadFootprint : public SdSeGroup<SdKiCadFootprint>
 
     void fp_pad( SdScanerSe *scaner );
 
+    void fp_model( SdScanerSe *scaner );
+
     inline static const SdSeSerialList<SdKiCadFootprint> serialList =
     {
       sdSeScanString<SdKiCadFootprint, &SdKiCadFootprint::mName>
@@ -61,7 +63,8 @@ class SdKiCadFootprint : public SdSeGroup<SdKiCadFootprint>
       {"fp_circle", sdSeParseHandler<SdKiCadFootprint, &SdKiCadFootprint::fp_circle>  },
       {"fp_arc",    sdSeParseHandler<SdKiCadFootprint, &SdKiCadFootprint::fp_arc>  },
       {"fp_poly",   sdSeParseHandler<SdKiCadFootprint, &SdKiCadFootprint::fp_poly>  },
-      {"fp_pad",    sdSeParseHandler<SdKiCadFootprint, &SdKiCadFootprint::fp_pad>  },
+      {"pad",       sdSeParseHandler<SdKiCadFootprint, &SdKiCadFootprint::fp_pad>  },
+      {"model",     sdSeParseHandler<SdKiCadFootprint, &SdKiCadFootprint::fp_model>  },
     };
 
     void fillPropLine( SdPropLine &prop, const SdKiCadStroke &stroke, const SdSeString &layer );

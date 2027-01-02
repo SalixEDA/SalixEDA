@@ -334,14 +334,16 @@ void SdWCommand::createMenu(SdWMain *frame)
 
   //Instruments menu
   menuInstruments = new QMenu( QObject::tr("Instruments") );
+  cmAiAssistent   = menuInstruments->addAction( QIcon(QString(":/pic/aiChat.png")), QObject::tr("Ai Chat"), frame, &SdWMain::cmAiAssistent );
+  menuInstruments->addSeparator();
   //menuInstruments->addAction( QIcon(QString(":/pic/library.png")), QObject::tr("Library"), frame, &SdWMain::cmLibrary );
-  cmOption = menuInstruments->addAction( QIcon(QString(":/pic/instrumOptions.png")), QObject::tr("Options"), frame, &SdWMain::cmOption );
+  cmOption        = menuInstruments->addAction( QIcon(QString(":/pic/instrumOptions.png")), QObject::tr("Options"), frame, &SdWMain::cmOption );
   menuInstruments->addSeparator();
-  cmTools  = menuInstruments->addAction( QIcon(QString(":/pic/instrumTools.png")), QObject::tr("Ref to library object"), frame, &SdWMain::cmRef2LibraryObject );
-             menuInstruments->addAction( QObject::tr("Library service"), frame, &SdWMain::cmLibrary );
+  cmTools         = menuInstruments->addAction( QIcon(QString(":/pic/instrumTools.png")), QObject::tr("Ref to library object"), frame, &SdWMain::cmRef2LibraryObject );
+                  menuInstruments->addAction( QObject::tr("Library service"), frame, &SdWMain::cmLibrary );
   menuInstruments->addSeparator();
-  cmGuiderDialog     = menuInstruments->addAction( QObject::tr("Guider scene builder..."), frame, &SdWMain::cmGuiderDialog );
-                       menuInstruments->addAction( QObject::tr("Guider snapshot save"), QKeySequence(Qt::Key_F12), frame, &SdWMain::cmGuiderSnapshotSave );
+  cmGuiderDialog  = menuInstruments->addAction( QObject::tr("Guider scene builder..."), frame, &SdWMain::cmGuiderDialog );
+                    menuInstruments->addAction( QObject::tr("Guider snapshot save"), QKeySequence(Qt::Key_F12), frame, &SdWMain::cmGuiderSnapshotSave );
 //  cmGuiderRecord     = menuInstruments->addAction( QObject::tr("Guifrt record start-stop"), QKeySequence(Qt::Key_F11), frame, &SdWMain::cmGuiderRecord );
 //  cmGuiderRecord->setCheckable(true);
 //  cmGuiderNextStep   = menuInstruments->addAction( QObject::tr("Guider record next step"), QKeySequence(Qt::Key_F10), frame, &SdWMain::cmGuiderNextStep );
@@ -352,7 +354,6 @@ void SdWCommand::createMenu(SdWMain *frame)
 
   //Help menu
   menuHelp = new QMenu( QObject::tr("Help") );
-                       menuHelp->addAction( QIcon(QString(":/pic/aiChat.png")), QObject::tr("Ai Chat"), frame, &SdWMain::cmHelpAi );
   cmHelpContents     = menuHelp->addAction( QIcon(QString(":/pic/help.png")), QObject::tr("Contents"), frame, &SdWMain::cmHelpContents );
   cmHelpIndex        = menuHelp->addAction( QIcon(QString(":/pic/helpContext.png")), QObject::tr("Index"), frame, &SdWMain::cmHelpIndex );
   cmHelpAbout        = menuHelp->addAction( QIcon(QString(":/pic/helpAbout.png")), QObject::tr("About"), frame, &SdWMain::cmHelpAbout );
@@ -1006,6 +1007,7 @@ QActionPtr SdWCommand::cmSheetExpression;
 QActionPtr SdWCommand::cmOption;
 
 QActionPtr SdWCommand::cmTools;
+QActionPtr SdWCommand::cmAiAssistent;
 
 QActionPtr SdWCommand::cmHelpContents;
 QActionPtr SdWCommand::cmHelpIndex;

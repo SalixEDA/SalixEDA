@@ -92,11 +92,13 @@ class SdUtil
     //!
     //! \brief roundrect Creates polygon for rectangle with rounded corners
     //! \param r         Rectangle in integer coordinates (SdPoint system: Y up)
-    //! \param ratio     Rounding ratio in internal units (same as radius)
-    //! \param sides     Total number of points in polygon (should be multiple of 4)
-    //!                  Minimum 4 (just rectangle), recommended 16-32 for smooth corners
+    //! \param ratio     Rounding radius as thousandths of the smaller rectangle side
+    //!                  (0..500, where 500 gives a radius equal to half the smaller side)
+    //! \param sides     Total number of points in polygon (multiple of 4, rounded up)
+    //!                  Minimum 4 for a rectangle, minimum 8 for rounded corners
+    //!                  (recommended 16-40 for smooth corners)
     //! \return          Polygon approximating rounded rectangle with specified total points
-    //!                  Points are in SdPoint coordinate system (Y up)
+    //!                  Points are in SdPoint coordinate system (Y up), counterclockwise
     //!
     static QPolygonF roundrect(QRect r, int ratio, int sides);
 

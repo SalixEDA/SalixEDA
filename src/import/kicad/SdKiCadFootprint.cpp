@@ -16,6 +16,7 @@
 #include "objects/SdGraphIdent.h"
 #include "objects/SdGraphValue.h"
 #include "objects/SdPad.h"
+#include "objects/SdUtil.h"
 
 
 SdKiCadFootprint::SdKiCadFootprint(SdProject *prj) :
@@ -32,14 +33,13 @@ void SdKiCadFootprint::prolog(SdScanerSe *)
   }
 
 
-static SdPartPadList kiCadPadToSalixPadList( const SdKiCadPad &pad )
+static SdPartPadList kiCadPadToSalixPadList( const SdKiCadPad &pad, SdPoint origin )
   {
   SdPartPadList padList;
   SdPartPad partPad;
   SdPad salixPad;
-  SdPoint origin;
 
-  partPad.mOffset = pad.mPosWithRotation.pos();
+  partPad.mOffset = origin - SdPoint(pad.mPosWithRotation.pos());
   bool isMaskLayerPresent = false;
   bool isStencilLayerPresent = false;
   for( const QString &kiCadLayerName : std::as_const(pad.mLayers.mList) ) {
@@ -62,6 +62,8 @@ static SdPartPadList kiCadPadToSalixPadList( const SdKiCadPad &pad )
       salixPad.setRect( pad.mSize.mSizeX, pad.mSize.mSizeY, pad.mRoundRectRatio.value(), pad.mPosWithRotation.mAngle );
       break;
     case SdKiCadPad::padOval :
+      salixPad.setRect( pad.mSize.mSizeX, pad.mSize.mSizeY, 0.5, pad.mPosWithRotation.mAngle );
+      break;
     case SdKiCadPad::padTrapezoid :
     case SdKiCadPad::padCustom :
       break;
@@ -71,7 +73,7 @@ static SdPartPadList kiCadPadToSalixPadList( const SdKiCadPad &pad )
     salixPad.addMask( pad.mSolderMaskMargin.value() );
   if( pad.mSolderPasteMargin.isValid() || isStencilLayerPresent )
     salixPad.addStencil( pad.mSolderPasteMargin.value() );
-  if( pad.mDrill.isValid() ) {
+  if( pad.mDrill.isValid() && pad.mDrill.mDiameter > 0.01 ) {
     if( pad.mDrill.mOffset.sizeXum() != 0 || pad.mDrill.mOffset.sizeYum() != 0 ) {
       //Pad without hole
       partPad.mPinType = salixPad.name();
@@ -100,59 +102,113 @@ void SdKiCadFootprint::epilog(SdScanerSe *)
   {
   if( mPart == nullptr ) return;
 
-  //1.Sorting pad list by pin number
-  std::sort( mPadList.begin(), mPadList.end(), []( const SdKiCadPad &a, const SdKiCadPad &b )
-    { return a.mNumber < b.mNumber; } );
+  if( mPadList.size() ) {
+    SdPropText pinNumberProp;
+    SdPropText pinNameProp;
+    pinNumberProp.mLayer.set( LID0_PIN_NUMBER LID1_TOP );
+    pinNumberProp.mFont   = 0;
+    pinNumberProp.mSize   = 500;
+    pinNumberProp.mDir    = da0;
+    pinNumberProp.mHorz   = dhjLeft;
+    pinNumberProp.mVert   = dvjMiddle;
+    pinNumberProp.mMirror = 0;
 
-  //2.Separate full pad list to pad groups by pin number
-  QList<SdKiCadPad> remaining = mPadList;
-  while( !remaining.isEmpty() ) {
-    QString number = remaining.first().mNumber;
-    //3.For each group (single pin)
-    QList<SdKiCadPad> group;
-    QList<SdKiCadPad> kept;
-    for( const SdKiCadPad &pad : std::as_const(remaining) ) {
-      if( pad.mNumber == number )
-        group.append( pad );
-      else
-        kept.append( pad );
-      }
-    remaining = kept;
+    pinNameProp.mLayer.set( QString(LID0_PIN_NAME LID1_TOP) );    //Свойства имени вывода
+    pinNameProp.mFont   = 0;
+    pinNameProp.mSize   = 500;
+    pinNameProp.mDir    = da0;
+    pinNameProp.mHorz   = dhjLeft;
+    pinNameProp.mVert   = dvjMiddle;
+    pinNameProp.mMirror = 0;
 
-    //3.1 Select main pad as nearest pad to "pin position". Use this pad position as pin position and main pad for it
-    SdPoint pinPos = SdPoint( group.first().mPosWithRotation.mPosX, group.first().mPosWithRotation.mPosY );
-    int mainIndex = 0;
-    for( int i = 1; i < group.count(); i++ ) {
-      SdPoint pos( group[i].mPosWithRotation.mPosX, group[i].mPosWithRotation.mPosY );
-      SdPoint mainPos( group[mainIndex].mPosWithRotation.mPosX, group[mainIndex].mPosWithRotation.mPosY );
-      if( pos.getDistance( pinPos ) < mainPos.getDistance( pinPos ) )
-        mainIndex = i;
-      }
-    const SdKiCadPad &mainPad = group[mainIndex];
+    //1.Sorting pad list by pin number
+    std::sort( mPadList.begin(), mPadList.end(), []( const SdKiCadPad &a, const SdKiCadPad &b )
+      { return a.mNumber < b.mNumber; } );
 
-    //3.2 Build pin on main pad
-    SdPropPartPin pinProp;
-    if( !mainPad.mLayers.mList.isEmpty() )
-      pinProp.mLayer.set( layerMap( mainPad.mLayers.mList.first() ) );
-    pinProp.mSide = stmTop;
-    pinProp.mPinType = SdPvString( mainPad.mPinType.string() );
+    int padIndex = 0;
+    while( padIndex < mPadList.size() ) {
+      // Pin number for group
+      QString pinNumber = mPadList.at(padIndex).mNumber;
+      //Accumulate group with identical pinNumber
+      int padGroupLastIndex = padIndex;
+      while( (padGroupLastIndex + 1) < mPadList.size() && mPadList.at(padGroupLastIndex+1).mNumber == pinNumber )
+        padGroupLastIndex++;
 
-    //3.3 For each pad in pad group others than main pad build addon pad descriptions
-    SdPartPadList addonPads;
-    for( int i = 0; i < group.count(); i++ )
-      if( i != mainIndex ) {
-        SdPartPad pad;
-        pad.mOffset = SdPoint( group[i].mPosWithRotation.mPosX - mainPad.mPosWithRotation.mPosX,
-                               group[i].mPosWithRotation.mPosY - mainPad.mPosWithRotation.mPosY );
-        pad.mSide = pinProp.mSide;
-        pad.mPinType = pinProp.mPinType;
-        addonPads.append( pad );
+      if( pinNumber.isEmpty() ) {
+        //Pads without a number shouldn't get here, since they are rendered on the fly during scanning.
+        padIndex = padGroupLastIndex + 1;
+        }
+      else {
+        //Build pad
+
+        //Calculate pin position as middle of all pin's pads
+        SdPoint pinPos( mPadList.at(padIndex).mPosWithRotation.pos() );
+        QPointF middlePos( pinPos );
+        for( int i = padIndex + 1; i <= padGroupLastIndex; i++ ) {
+          pinPos = mPadList.at(i).mPosWithRotation.pos();
+          middlePos.rx() += pinPos.x();
+          middlePos.ry() += pinPos.y();
+          }
+        pinPos.rx() = middlePos.x() / (padGroupLastIndex - padIndex + 1);
+        pinPos.ry() = middlePos.y() / (padGroupLastIndex - padIndex + 1);
+
+        //Select main pad as nearest pad to "pin position". Use this pad position as pin position and main pad for it
+        int mainIndex = padIndex;
+        for( int i = padIndex + 1; i < padGroupLastIndex; i++ ) {
+          SdPoint pos( mPadList.at(i).mPosWithRotation.pos() );
+          SdPoint mainPos( mPadList.at(i).mPosWithRotation.pos() );
+          if( pos.getDistance( pinPos ) < mainPos.getDistance( pinPos ) )
+            mainIndex = i;
+          }
+        const SdKiCadPad &mainPad = mPadList.at(mainIndex);
+        pinPos = mainPad.mPosWithRotation.pos();
+
+        //Build pin on main pad
+        SdPropPartPin pinProp;
+        if( mainPad.mType == 1 ) {
+          //smd pad
+          if( mainPad.mLayers.list().size() && mainPad.mLayers.list().first().startsWith("B.") ) {
+            pinProp.mLayer.set( LID0_PIN LID1_BOT );
+            pinProp.mSide = stmBottom;
+            }
+          else {
+            pinProp.mLayer.set( LID0_PIN LID1_TOP );
+            pinProp.mSide = stmTop;
+            }
+          }
+        else {
+          //thru pad
+          pinProp.mLayer.set( LID0_PIN );
+          pinProp.mSide = stmThrough;
+          }
+
+        //Build pad list
+        SdPartPadList addonPads;
+
+        //Build main pad
+        addonPads.append( kiCadPadToSalixPadList( mainPad, pinPos ) );
+
+        //Append remained pads
+        while( padIndex <= padGroupLastIndex ) {
+          //Append all pads except main pad
+          if( padIndex != mainIndex )
+            addonPads.append( kiCadPadToSalixPadList( mPadList.at(padIndex), pinPos ) );
+          padIndex++;
+          }
+
+        if( addonPads.size() ) {
+          pinProp.mPinType = addonPads.first().mPinType;
+          pinProp.mSide    = addonPads.first().mSide;
+          addonPads.removeFirst();
+          }
+        //Build pin with pin number, main pad and list of addon pads. Others undefined params build as default
+        mPart->insertChild( new SdGraphPartPin( pinPos, pinProp,
+                                                SdPoint(pinPos.x()+100,pinPos.y()+100), pinNumberProp,
+                                                SdPoint(pinPos.x()-100,pinPos.y()-100), pinNameProp,
+                                                pinNumber, addonPads ), nullptr );
         }
 
-    //3.4 Build pin with pin number, main pad and list of addon pads. Others undefined params build as default
-    mPart->insertChild( new SdGraphPartPin( SdPoint( mainPad.mPosWithRotation.mPosX, mainPad.mPosWithRotation.mPosY ),
-                                            pinProp, pinPos, SdPropText(), pinPos, SdPropText(),
-                                            number, addonPads ), nullptr );
+      }
     }
 
   //Set part name
@@ -312,7 +368,7 @@ void SdKiCadFootprint::fp_arc(SdScanerSe *scaner)
   const double ux = (a2 * (by - cy) + b2 * (cy - ay) + c2 * (ay - by)) / d;
   const double uy = (a2 * (cx - bx) + b2 * (ax - cx) + c2 * (bx - ax)) / d;
 
-  SdPoint center( qRound(ux), qRound(uy) );
+  SdPoint center( qRound(ux*SdKiCadFpScale), qRound(uy*SdKiCadFpScale) );
 
   auto arc = new SdGraphLinearArc( center, fpArc.mStart.qPoint(SdKiCadFpScale),
                                    fpArc.mMid.qPoint(SdKiCadFpScale), fpArc.mEnd.qPoint(SdKiCadFpScale), propLine );
@@ -358,9 +414,15 @@ void SdKiCadFootprint::fp_pad(SdScanerSe *scaner)
     propLine.mWidth = SdPvInt(0);
     propLine.mType  = SdPvInt(dltSolid);
 
-    SdPoint center( fpPad.mPosWithRotation.mPosX, fpPad.mPosWithRotation.mPosY );
+    SdPoint center( fpPad.mPosWithRotation.pos() );
     int halfWidth  = fpPad.mSize.sizeXum() / 2;
     int halfHeight = fpPad.mSize.sizeYum() / 2;
+
+    //Rotation transform around pad center
+    QTransform t;
+    t.translate( center.x(), center.y() );
+    t.rotate( fpPad.mPosWithRotation.mAngle );
+    t.translate( -center.x(), -center.y() );
 
     //Draw pad on every listed layer
     auto drawPad = [&]( SdGraph *graph ) {
@@ -377,21 +439,19 @@ void SdKiCadFootprint::fp_pad(SdScanerSe *scaner)
         }
         break;
       case SdKiCadPad::padOval : {
-        //Ellipse approximated by polygon
-        int rx = halfWidth;
-        int ry = halfHeight;
-        if( rx <= 0 ) rx = ry;
-        if( ry <= 0 ) ry = rx;
-        const double pi = 3.14159265358979323846;
-        SdPointList poly;
-        for( int i = 0; i < 64; i++ ) {
-          double a = 2.0 * pi * i / 64;
-          poly.append( SdPoint( qRound( center.x() + rx * std::cos(a) ),
-                                qRound( center.y() + ry * std::sin(a) ) ) );
-          }
+        //Rectangle with rounded corners as polygon
+        int width  = fpPad.mSize.sizeXum();
+        int height = fpPad.mSize.sizeYum();
+        QRect rect( center.x() - width / 2, center.y() - height / 2, width, height );
+        SdPointList poly( SdUtil::roundrect( rect, 500, 40 ).toPolygon() );
+        if( fpPad.mPosWithRotation.mAngle != 0 )
+          poly = SdPointList( t.map( poly ) );
         for( const QString &kiCadLayerName : std::as_const(fpPad.mLayers.mList) ) {
           propLine.mLayer = SdPvLayer( layerMap(kiCadLayerName) );
-          drawPad( new SdGraphLinearRegionFilled( poly, propLine ) );
+          if( width == height )
+            drawPad( new SdGraphLinearCircle( center, width / 2, propLine ) );
+          else
+            drawPad( new SdGraphLinearRegionFilled( poly, propLine ) );
           }
         }
         break;
@@ -408,8 +468,6 @@ void SdKiCadFootprint::fp_pad(SdScanerSe *scaner)
         else {
           //Rotated rectangle as polygon
           SdRect r(p1,p2);
-          QTransform t;
-          t.rotate( fpPad.mPosWithRotation.mAngle );
           SdPointList poly( t.mapToPolygon(r) );
           for( const QString &kiCadLayerName : std::as_const(fpPad.mLayers.mList) ) {
             propLine.mLayer = SdPvLayer( layerMap(kiCadLayerName) );
@@ -430,38 +488,13 @@ void SdKiCadFootprint::fp_pad(SdScanerSe *scaner)
         break;
       case SdKiCadPad::padRoundrect : {
         //Rectangle with rounded corners as polygon
-        int rx = halfWidth;
-        int ry = halfHeight;
-        int rr = qMin( rx, ry );
-        const double pi = 3.14159265358979323846;
-        const int steps = 8;
-        SdPointList poly;
-        //Top edge, up to top-right corner
-        poly.append( SdPoint( center.x() - rx + rr, center.y() - ry ) );
-        //Top-right corner
-        for( int i = 0; i <= steps; i++ ) {
-          double a = -pi / 2.0 * i / steps;
-          poly.append( SdPoint( center.x() + rx - rr + qRound( rr * std::cos(a) ),
-                                center.y() - ry + rr + qRound( rr * std::sin(a) ) ) );
-          }
-        //Right edge, up to bottom-right corner
-        poly.append( SdPoint( center.x() + rx, center.y() + ry - rr ) );
-        //Bottom-right corner
-        for( int i = 0; i <= steps; i++ ) {
-          double a = -pi / 2.0 + pi / 2.0 * i / steps;
-          poly.append( SdPoint( center.x() + rx - rr + qRound( rr * std::cos(a) ),
-                                center.y() + ry - rr + qRound( rr * std::sin(a) ) ) );
-          }
-        //Bottom edge, up to bottom-left corner
-        poly.append( SdPoint( center.x() - rx + rr, center.y() + ry ) );
-        //Bottom-left corner
-        for( int i = 0; i <= steps; i++ ) {
-          double a = pi / 2.0 * i / steps;
-          poly.append( SdPoint( center.x() - rx + rr + qRound( rr * std::cos(a) ),
-                                center.y() + ry - rr + qRound( rr * std::sin(a) ) ) );
-          }
-        //Left edge, up to top-left corner
-        poly.append( SdPoint( center.x() - rx, center.y() - ry + rr ) );
+        int width  = fpPad.mSize.sizeXum();
+        int height = fpPad.mSize.sizeYum();
+        QRect rect( center.x() - width / 2, center.y() - height / 2, width, height );
+        int ratio = qRound( fpPad.mRoundRectRatio.value() * 1000.0 );
+        SdPointList poly( SdUtil::roundrect( rect, ratio, 40 ).toPolygon() );
+        if( fpPad.mPosWithRotation.mAngle != 0 )
+          poly = SdPointList( t.map( poly ) );
         for( const QString &kiCadLayerName : std::as_const(fpPad.mLayers.mList) ) {
           propLine.mLayer = SdPvLayer( layerMap(kiCadLayerName) );
           drawPad( new SdGraphLinearRegionFilled( poly, propLine ) );
@@ -478,6 +511,16 @@ void SdKiCadFootprint::fp_pad(SdScanerSe *scaner)
       }
     }
   else mPadList.append( fpPad );
+  }
+
+
+
+
+
+void SdKiCadFootprint::fp_model(SdScanerSe *scaner)
+  {
+  SdKiCadModel model;
+  model.scan( scaner );
   }
 
 
@@ -828,3 +871,4 @@ QString SdKiCadFootprint::layerMap(const QString &kiCadLayer)
     }
   return mLayerMap.value( kiCadLayer, LID0_INVISIBLE );
   }
+

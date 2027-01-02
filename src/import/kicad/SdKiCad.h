@@ -23,57 +23,6 @@ inline constexpr int SdKiCadFpScale = 1000;
 inline constexpr int SdKiCadFpAngleScale = 1000;
 
 
-/*
-
-
-struct SdKiCadPointWithAngle : public SdKiCadValidable
-  {
-    QPointF mPoint;           //!< 2d point
-    double  mAngle   = 0;     //!< Angle of rotation
-
-    void scan( SdScanerKiCad *scaner )
-      {
-      mPoint.setX( scaner->tokenNeedValueDouble() );
-      mPoint.setY( scaner->tokenNeedValueDouble() );
-      mAngle = scaner->tokenNeedValueDouble();
-      scaner->tokenNeedClose();
-      mPresent = true;
-      }
-  };
-
-
-
-
-
-struct SdKiCadSdPointWithAngle : public SdKiCadValidable
-  {
-    QPoint mPoint;           //!< 2d point
-    int    mAngle   = 0;     //!< Angle of rotation
-
-    void scan( SdScanerKiCad *scaner )
-      {
-      mPoint.setX( scaner->tokenNeedCoord() );
-      mPoint.setY( scaner->tokenNeedCoord() );
-      mAngle = scaner->tokenNeedAngle();
-      scaner->tokenNeedClose();
-      mPresent = true;
-      }
-  };
-
-
-*/
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 struct SdKiCadYesNo : public SdSeSelector<SdKiCadYesNo>
@@ -216,7 +165,7 @@ struct SdKiCadFpTextFont : public SdSeGroup<SdKiCadFpTextFont>
       {"width",     sdSeParse<SdKiCadFpTextFont, &SdKiCadFpTextFont::mWidth>},
       {"italic",    sdSeParse<SdKiCadFpTextFont, &SdKiCadFpTextFont::mItalic>},
       //Flags
-      {"bold",      sdSeParseFlag<SdKiCadFpTextFont, &SdKiCadFpTextFont::mBold>},
+      {"bold",      sdSeParseFlagBraced<SdKiCadFpTextFont, &SdKiCadFpTextFont::mBold>},
       };
 
     bool isValid() const { return mSize.isValid() && mThickness.isValid(); }
@@ -463,7 +412,7 @@ struct SdKiCadFpPadDrill : public SdSeGroupValidable<SdKiCadFpPadDrill>
 
     inline static const SdSeSerialList<SdKiCadFpPadDrill> serialList = {
       sdSeScanName<SdKiCadFpPadDrill, &SdKiCadFpPadDrill::mOval, SdSeOptional>,
-      sdSeScanFloat<SdKiCadFpPadDrill, &SdKiCadFpPadDrill::mDiameter >,
+      sdSeScanFloat<SdKiCadFpPadDrill, &SdKiCadFpPadDrill::mDiameter, SdSeOptional>,
       sdSeScanFloat<SdKiCadFpPadDrill, &SdKiCadFpPadDrill::mWidth, SdSeOptional >
     };
 
@@ -655,31 +604,57 @@ struct SdKiCadPad : public SdSeGroup<SdKiCadPad>
 
 using SdKiCadPadList = QList<SdKiCadPad>;
 
-
 /*
+(model "PATH_TO_3D_MODEL"
+  (offset (xyz X Y Z))
+  (scale (xyz X Y Z))
+  (rotate (xyz X Y Z))
+)
+*/
 
-
-
-
-
-struct SdKiCadTextProp : public SdKiCadGrouped<SdKiCadTextProp>
+struct SdKiCadXYZ : public SdSeGroup<SdKiCadXYZ>
   {
-    SdKiCadSdPoint          mPos;
-    SdKiCadString  mLayer;
+    float mX;
+    float mY;
+    float mZ;
 
+    inline static const SdSeSerialList<SdKiCadXYZ> serialList = {
+      sdSeScanFloat<SdKiCadXYZ, &SdKiCadXYZ::mX>,
+      sdSeScanFloat<SdKiCadXYZ, &SdKiCadXYZ::mY>,
+      sdSeScanFloat<SdKiCadXYZ, &SdKiCadXYZ::mZ>,
+    };
   };
 
-*/
 
-/*
-void kicadFootprint( SdScanerKiCad *scaner, SdProject *project );
-void kicadSymbolLib( SdScanerKiCad *scaner, SdProject *project );
-void kicadPropertyPart( SdScanerKiCad *scaner, SdPItemPart *part );
-void kicadGraphLine( SdScanerKiCad *scaner, SdPItemPart *part );
-void kicadGraphCircle( SdScanerKiCad *scaner, SdPItemPart *part );
 
-void kicadFillPropLine( SdPropLine &prop, const SdKiCadStroke &stroke, const SdKiCadString &layer );
-QString kicadLayerMap( const QString kicadLayerName );
-*/
+struct SdKiCadVector3d : public SdSeGroup<SdKiCadVector3d>
+  {
+    SdKiCadXYZ mValue;
+
+    inline static const SdSeTokenMap<SdKiCadVector3d> tokenMap = {
+      { "xyz",  sdSeParse<SdKiCadVector3d,&SdKiCadVector3d::mValue> },
+    };
+  };
+
+
+
+struct SdKiCadModel : public SdSeGroup<SdKiCadModel>
+  {
+    QString         mModelPath;
+    SdKiCadVector3d mOffset;
+    SdKiCadVector3d mScale;
+    SdKiCadVector3d mRotate;
+
+    inline static const SdSeSerialList<SdKiCadModel> serialList = {
+      sdSeScanString<SdKiCadModel, &SdKiCadModel::mModelPath>,
+    };
+
+    inline static const SdSeTokenMap<SdKiCadModel> tokenMap = {
+      { "offset",  sdSeParse<SdKiCadModel,&SdKiCadModel::mOffset> },
+      { "scale",   sdSeParse<SdKiCadModel,&SdKiCadModel::mScale> },
+      { "rotate",  sdSeParse<SdKiCadModel,&SdKiCadModel::mRotate> },
+    };
+  };
+
 
 #endif // SDKICAD_H
